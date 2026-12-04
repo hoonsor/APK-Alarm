@@ -32,6 +32,9 @@ object Graph {
 class AlarmApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // APP 內 Log（設定 › 問題排查紀錄 可匯出給 AI 排查）；最先初始化，後面出錯才記得到
+        tw.hoonsor.log.HLog.init(this, if (packageName.endsWith(".lab")) "HoonsorAlarm-LAB" else "HoonsorAlarm")
+        tw.hoonsor.backup.AutoBackup.logger = tw.hoonsor.backup.AutoBackup.Logger { msg -> tw.hoonsor.log.HLog.i("Backup", msg) }
         Graph.init(this)
         Notifications.createChannels(this)
         // 上次響鈴中途 App 被系統結束、沒來得及還原鬧鐘音量時，在這裡補還原
@@ -39,6 +42,7 @@ class AlarmApp : Application() {
         if (saved >= 0) {
             runCatching { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, saved, 0) }
             Graph.settings.savedAlarmVolume = -1
+            tw.hoonsor.log.HLog.w("App", "上次響鈴中途被系統結束，啟動時補還原鬧鐘音量")
         }
         // 每日自動備份到 Documents/HoonsorBackup/HoonsorAlarm/（開著才排，已排好不重排）
         runCatching { tw.hoonsor.backup.AutoBackup.ensureScheduled(this) }

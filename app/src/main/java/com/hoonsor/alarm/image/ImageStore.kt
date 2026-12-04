@@ -6,7 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
-import android.util.Log
+import tw.hoonsor.log.HLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,7 +32,7 @@ object ImageStore {
             }
             bitmap.recycle()
             file.absolutePath
-        }.onFailure { Log.e("ImageStore", "import failed", it) }.getOrNull()
+        }.onFailure { HLog.e("ImageStore", "import failed", it) }.getOrNull()
     }
 
     private fun decodeScaled(context: Context, uri: Uri): Bitmap? =

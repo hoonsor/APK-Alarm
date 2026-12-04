@@ -1,6 +1,6 @@
 package com.hoonsor.alarm.voice
 
-import android.util.Log
+import tw.hoonsor.log.HLog
 import com.hoonsor.alarm.Graph
 import com.hoonsor.alarm.data.AlarmEntity
 import com.hoonsor.alarm.data.AlarmGroupEntity
@@ -79,7 +79,7 @@ object AiParser {
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (code !in 200..299) {
-                Log.w(TAG, "HTTP $code: $text")
+                HLog.w(TAG, "AI 解析 HTTP $code：${text.take(300)}")
                 throw AiException(
                     when (code) {
                         401, 403 -> "API key 無效或沒有權限（HTTP $code）"

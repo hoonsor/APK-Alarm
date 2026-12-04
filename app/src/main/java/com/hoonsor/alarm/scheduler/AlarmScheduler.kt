@@ -8,7 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
-import android.util.Log
+import tw.hoonsor.log.HLog
 import com.hoonsor.alarm.data.AppDatabase
 import com.hoonsor.alarm.data.AppSettings
 import com.hoonsor.alarm.domain.NextTrigger
@@ -43,27 +43,39 @@ class AlarmScheduler(
         val nowElapsed = SystemClock.elapsedRealtime()
         val boot = bootCount(context)
         val newCodes = mutableSetOf<Int>()
+        val planned = mutableListOf<String>()
+        val exact = canScheduleExact()
+        if (!exact) HLog.w(TAG, "精準鬧鐘權限不足：改用不精準排程（可能延遲響鈴），原因：$reason")
 
         val groups = db.groupDao().getAll().associateBy { it.id }
         for (alarm in db.alarmDao().getAll()) {
             val at = NextTrigger.forAlarm(alarm, nowWall, groups) ?: continue
             register(FireType.ALARM, alarm.id, at, newCodes)
+            planned += "鬧鐘#${alarm.id}@${stamp(at)}"
         }
         for (timer in db.timerDao().getAll()) {
             val at = NextTrigger.forTimer(timer, nowWall, nowElapsed, boot) ?: continue
             // 已經過期（例如關機期間到期）的計時器，立刻補響
             register(FireType.TIMER, timer.id, maxOf(at, nowWall + 1000), newCodes)
+            planned += "計時器#${timer.id}@${stamp(maxOf(at, nowWall + 1000))}"
         }
 
         // 取消已不存在或不需要排程的項目
-        for (code in settings.scheduledCodes - newCodes) {
+        val removed = settings.scheduledCodes - newCodes
+        for (code in removed) {
             cancel(code)
         }
         settings.scheduledCodes = newCodes
         settings.lastRescheduleAt = nowWall
         settings.lastRescheduleReason = reason
         settings.lastScheduledCount = newCodes.size / 2
-        Log.i(TAG, "rescheduleAll($reason): ${newCodes.size / 2} items")
+        // 只記 id 與時間，不記鬧鐘標籤（使用者內容）
+        HLog.i(
+            TAG,
+            "重排（$reason）：${newCodes.size / 2} 項" +
+                (if (removed.isNotEmpty()) "，取消 ${removed.size / 2} 項（requestCode ${removed.sorted().joinToString(",")}）" else "") +
+                (if (planned.isNotEmpty()) "；" + planned.sortedBy { it.substringAfter('@') }.joinToString("、") else ""),
+        )
     }
 
     /** App 預期的下一次響鈴（給可靠度檢查頁比對用） */
@@ -102,7 +114,7 @@ class AlarmScheduler(
             codes += primaryCode
             codes += backupCode
         } catch (e: SecurityException) {
-            Log.e(TAG, "schedule failed", e)
+            HLog.e(TAG, "排程失敗 $type#$id @${stamp(triggerAt)}", e)
         }
     }
 
@@ -136,6 +148,9 @@ class AlarmScheduler(
             val base = if (type == FireType.ALARM) 0 else TIMER_CODE_BASE
             return base + (id * 2).toInt() + if (backup) 1 else 0
         }
+
+        /** Log 用的時間（含秒） */
+        fun stamp(ms: Long): String = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date(ms))
 
         fun bootCount(context: Context): Int =
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)

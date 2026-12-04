@@ -3,7 +3,7 @@ package com.hoonsor.alarm.scheduler
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import tw.hoonsor.log.HLog
 import androidx.core.content.ContextCompat
 import com.hoonsor.alarm.Graph
 import com.hoonsor.alarm.data.TimerState
@@ -23,22 +23,32 @@ class AlarmReceiver : BroadcastReceiver() {
         val triggerAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0)
         val isBackup = intent.getBooleanExtra(EXTRA_BACKUP, false)
         val pending = goAsync()
+        HLog.i(
+            TAG,
+            "收到觸發 $type#$id 預定 ${AlarmScheduler.stamp(triggerAt)}" +
+                "（${if (isBackup) "備援排程" else "主排程"}，延遲 ${(System.currentTimeMillis() - triggerAt) / 1000} 秒）",
+        )
 
         Graph.appScope.launch {
             try {
                 if (!Graph.settings.tryAcknowledge("${type.name}_$id", triggerAt)) {
-                    Log.i(TAG, "already handled $type $id @$triggerAt (backup=$isBackup)")
+                    HLog.i(TAG, "已處理過，略過 $type#$id @${AlarmScheduler.stamp(triggerAt)}（backup=$isBackup）")
                     return@launch
                 }
-                if (isBackup) Log.w(TAG, "PRIMARY MISSED, backup fired for $type $id")
+                if (isBackup) HLog.w(TAG, "主排程沒觸發，由備援排程補響 $type#$id")
                 val info = when (type) {
                     FireType.ALARM -> onAlarm(id, triggerAt)
                     FireType.TIMER -> onTimer(id, triggerAt)
-                } ?: return@launch
+                }
+                if (info == null) {
+                    HLog.i(TAG, "不響鈴 $type#$id（已關閉、群組關閉、已刪除或計時器不在進行中）")
+                    return@launch
+                }
+                HLog.i(TAG, "啟動響鈴前台服務 $type#$id")
                 ContextCompat.startForegroundService(context, RingingService.startIntent(context, info))
                 Graph.scheduler.rescheduleAll(if (isBackup) "備援排程觸發" else "響鈴觸發")
             } catch (e: Exception) {
-                Log.e(TAG, "fire failed", e)
+                HLog.e(TAG, "觸發處理失敗 $type#$id（可能是背景啟動前台服務被拒）", e)
             } finally {
                 pending.finish()
             }
@@ -100,10 +110,13 @@ class SystemEventReceiver : BroadcastReceiver() {
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> "精準鬧鐘權限變更"
             else -> return
         }
+        HLog.i("SystemEvent", "系統事件：$reason，全部重排")
         val pending = goAsync()
         Graph.appScope.launch {
             try {
                 Graph.scheduler.rescheduleAll(reason)
+            } catch (e: Exception) {
+                HLog.e("SystemEvent", "重排失敗（$reason）", e)
             } finally {
                 pending.finish()
             }

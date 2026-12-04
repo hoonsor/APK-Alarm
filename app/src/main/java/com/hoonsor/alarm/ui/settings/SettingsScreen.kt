@@ -184,6 +184,8 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             BackupCard()
 
+            LogCard()
+
             AgentBenchCard()
 
             UpdateCard()

@@ -1,8 +1,8 @@
 # PROJECT_STATUS
 
 - 專案：鬧鐘（HoonsorAlarm）
-- 目前版本：v0.14.0（尚未發版）
-- 最後更新：2026/11/14
+- 目前版本：v0.15.0（分支 feat/logkit-backup，尚未合併、尚未發版）
+- 最後更新：2026/12/05
 
 ## 發布流程（免接線更新）
 
@@ -13,6 +13,12 @@
 - 第一次從 debug 版換成正式簽章版：先備份 → 解除安裝 → 安裝正式版 → 匯入備份（只需一次）。
 
 ## 版本紀錄
+
+### v0.15.0 — 2026/12/05
+- feat: 問題排查紀錄（hoonsor-kit android-logkit 1.0.0）：設定頁新增「問題排查紀錄」，可「分享 Log」「存成檔案」「清除」。記錄鬧鐘排程與取消（id＋時間，不記標籤）、AlarmReceiver 觸發（主排程／備援、延遲秒數）、響鈴前台服務啟停、響鈴開始與結束（毫秒）、音訊焦點要求結果與被搶、貪睡、停止、逾時、開機重排、精準鬧鐘權限不足、全螢幕通知被擋、Agent API 動作與結果碼、所有原本的錯誤紀錄。原因：倬懷疑早上 7 點鬧鐘響時把語音總控的播報中斷，需要精確的響鈴開始／結束與音訊焦點時間點對照
+- feat: 自選備份資料夾（android-auto-backup 1.0.x → 1.1.0）：「每日自動備份」新增「選擇備份資料夾…」與「改回預設資料夾」，說明文字顯示目前資料夾；備份觸發、成功、略過、失敗都寫進 Log
+- change: 原本的 `android.util.Log` 全部改成 HLog（同時鏡像到 logcat）
+- 註：響鈴要求的音訊焦點是 `AUDIOFOCUS_GAIN_TRANSIENT`，正在播的語音總控播報會收到暫時失去焦點而暫停，響鈴結束放開焦點後才能繼續；這次只加記錄、沒有改行為，等實際 Log 對照後再決定要不要改
 
 ### v0.14.0 — 2026/11/14
 - feat: 指定日期的一次性鬧鐘：「下週一九點開會」「這週五下午三點」「十一月二十號早上八點」只在那一天響一次，不再被當成每週重複或隔天就響。原因：倬要用語音總控說「請幫我設定下週一 9 點開會的一次性鬧鐘」
@@ -165,6 +171,7 @@
 
 ## 待辦
 
+- [ ] v0.15.0 實機驗證（模擬器不驗）：①設定頁「選擇備份資料夾…」實際選取一個資料夾 → 「立即備份」檔案出現在該資料夾 → 「改回預設資料夾」（模擬器選資料夾會讓 System UI ANR）②「問題排查紀錄 › 存成檔案」存到下載資料夾 ③「分享 Log」傳到 LINE／雲端硬碟 ④早上 7 點鬧鐘響後匯出 Log，對照語音總控的 Log 看「開始響鈴」「要求音訊焦點」「放開音訊焦點」與播報中斷的時間
 - [ ] v0.14.0 實機驗證：語音總控說「設定下週一九點開會的一次性鬧鐘」→ 卡片顯示一次性 · 下週一日期；編輯面板指定／取消日期；改成重複後日期消失
 - [ ] v0.13.0 實機驗證：設定頁「立即備份」在 `Documents/HoonsorBackup/HoonsorAlarm/` 產生 zip、內容沒變再按不另存（自動排程）、Dropsync 同步到 Dropbox、用「從檔案匯入…」選該檔還原（含圖片與鈴聲）、關閉開關後不再排程
 - [ ] 倬執行 setup-hoonsor-signing.ps1 寫入 SIGNING_* Secrets，再推 v0.11.0 tag
@@ -185,6 +192,18 @@
 - [ ] 桌面小工具（顯示下一個鬧鐘）
 
 ## 交接紀錄
+
+### 2026-12-05 — 電腦 A（Claude 子代理，worktree `D:\dev\wt\HoonsorAlarm-logkit`，分支 `feat/logkit-backup`）
+- 完成：android-auto-backup 升 1.1.0（自選資料夾、logger）、安裝 android-logkit 1.0.0、設定頁「問題排查紀錄」卡片（`ui/settings/LogCard.kt`）、自動備份區塊加選資料夾、全 APP 記錄點，版本 v0.15.0（versionCode 24）。單元測試 117 項全過、assembleDebug 成功
+- 決定＋原因：
+  - 模組檔直接換成 1.1.0：專案的 AutoBackup.java／BackupJobService.java 跟模組 1.0.0 只差 lambda 與新功能，沒有專案自己的修改
+  - 既有 `android.util.Log` 全部改 HLog（不是另外加一套）：HLog 會鏡像到 logcat，原本的 logcat 習慣不受影響，匯出時又都在
+  - 音訊焦點只加 listener 記錄、不改 `GAIN_TRANSIENT`：要先看 Log 確認是不是鬧鐘造成語音總控中斷，再決定改法（例如改 `GAIN_TRANSIENT_MAY_DUCK`），避免動到「一定要響」的核心
+  - Repository 的重排原因帶上鬧鐘 id 與時間（例如「新增鬧鐘#12 07:00」）：可靠度頁的「上次重排原因」也會顯示這個字串，資訊更多、不影響功能
+- 放棄：另做 AGENTS.md（本 repo 原本沒有，Log 規則寫進 README「給接手的 AI」段落，避免只有一小段的新檔案）；在 Log 裡記鬧鐘標籤（個資風險，用 id 對照即可）
+- 未完成：未 push、未合併 main、未打 tag；未在模擬器或實機驗證（主線會統一用模擬器驗證）
+- 下一步：主線模擬器驗證 → 實機驗證（見待辦 v0.15.0）→ 合併 main（先打 `pre-merge-v0.15.0`）→ push main 與 `v0.15.0` tag
+- 環境注意：worktree 需要自己的 `local.properties`（已從主資料夾複製）；沒有新增環境變數或套件
 
 ### 2026/11/10 — 電腦 A（Claude，worktree `D:\dev\HoonsorAlarm-backup`，分支 `feat/auto-backup`）
 - 完成：套用共用模組 android-auto-backup（每日自動備份到 Documents/HoonsorBackup/HoonsorAlarm/，Dropsync 同步到 Dropbox），版本 v0.13.0（versionCode 22）。單元測試與 assembleDebug 通過

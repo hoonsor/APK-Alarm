@@ -205,7 +205,18 @@ fun BackupCard() {
 @Composable
 private fun AutoBackupSection(otherBusy: Boolean, onMessage: (Pair<Boolean, String>) -> Unit) {
     val context = LocalContext.current
-    val folder = remember { AutoBackup.folder(HoonsorAlarmBackupSource()) }
+    var folder by remember { mutableStateOf(AutoBackup.folderLabel(context, HoonsorAlarmBackupSource())) }
+    var custom by remember { mutableStateOf(AutoBackup.customFolder(context) != null) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree == null) return@rememberLauncherForActivityResult
+        runCatching { AutoBackup.setCustomFolder(context, tree) }
+            .onSuccess {
+                folder = AutoBackup.folderLabel(context, HoonsorAlarmBackupSource())
+                custom = true
+                onMessage(true to "之後自動備份到：$folder")
+            }
+            .onFailure { onMessage(false to "無法使用這個資料夾：${it.message}") }
+    }
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ } // 從背景回來時更新「上次備份」
     var on by remember { mutableStateOf(AutoBackup.isEnabled(context)) }
@@ -224,24 +235,40 @@ private fun AutoBackupSection(otherBusy: Boolean, onMessage: (Pair<Boolean, Stri
             "內容沒變就不另存，只留最近 ${AutoBackup.KEEP} 份；MiniMax API key 不備份。",
         color = C.muted, fontSize = 12.sp, lineHeight = 18.sp,
     )
-    OutlinedButton(
-        enabled = !running && !otherBusy,
-        onClick = {
-            running = true
-            onMessage(true to "自動備份中…")
-            AutoBackup.runNowAsync(context) { err ->
-                Handler(Looper.getMainLooper()).post {
-                    running = false
-                    tick++
-                    onMessage(if (err == null) true to "已備份到 $folder" else false to "備份失敗：$err")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(
+            enabled = !running && !otherBusy,
+            onClick = {
+                running = true
+                onMessage(true to "自動備份中…")
+                AutoBackup.runNowAsync(context) { err ->
+                    Handler(Looper.getMainLooper()).post {
+                        running = false
+                        tick++
+                        onMessage(if (err == null) true to "已備份到 $folder" else false to "備份失敗：$err")
+                    }
                 }
-            }
-        },
-    ) {
-        Text(if (running) "備份中…" else "立即備份", color = C.text)
+            },
+        ) {
+            Text(if (running) "備份中…" else "立即備份", color = C.text)
+        }
+        OutlinedButton(enabled = !running, onClick = { pickFolder.launch(null) }) {
+            Text("選擇備份資料夾…", color = C.accentSoft)
+        }
+    }
+    if (custom) {
+        OutlinedButton(
+            enabled = !running,
+            onClick = {
+                AutoBackup.setCustomFolder(context, null)
+                folder = AutoBackup.folderLabel(context, HoonsorAlarmBackupSource())
+                custom = false
+                onMessage(true to "改回預設資料夾：$folder")
+            },
+        ) { Text("改回預設資料夾", color = C.text) }
     }
     Text(
-        "從自動備份還原：按上面的「從檔案匯入…」，到「文件（Documents）› HoonsorBackup › HoonsorAlarm」選最新的檔" +
+        "從自動備份還原：按上面的「從檔案匯入…」，到備份資料夾（預設是「文件（Documents）› HoonsorBackup › HoonsorAlarm」）選最新的檔" +
             "（檔名是日期與時間，例如 HoonsorAlarm-20261110-0930.zip）；換新手機時選「取代」。" +
             "新手機上還沒有這個資料夾時，先用 Dropsync 把 Dropbox 的 HoonsorBackup 同步回手機，或從 Dropbox App 下載該檔再匯入。",
         color = C.dim, fontSize = 12.sp, lineHeight = 18.sp,

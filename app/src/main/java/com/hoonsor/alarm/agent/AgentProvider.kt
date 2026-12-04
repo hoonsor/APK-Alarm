@@ -19,7 +19,18 @@ class AgentProvider : HoonsorAgentProvider() {
         AgentCatalog.describe(context?.packageName ?: BuildConfig.APPLICATION_ID, BuildConfig.VERSION_NAME)
 
     /** SDK 已經在背景執行緒呼叫，這裡直接等 Repository 的 suspend 函式做完 */
-    override fun execute(request: AgentRequest): JSONObject = runBlocking { AlarmAgent.execute(request) }
+    override fun execute(request: AgentRequest): JSONObject {
+        val result = try {
+            runBlocking { AlarmAgent.execute(request) }
+        } catch (e: Exception) {
+            tw.hoonsor.log.HLog.e("Agent", "execute ${request.action} 例外", e)
+            throw e
+        }
+        // 只記動作名與結果碼，不記參數（可能含標籤文字）
+        val code = if (result.optBoolean("ok")) "ok" else result.optJSONObject("error")?.optString("code") ?: "error"
+        tw.hoonsor.log.HLog.i("Agent", "execute ${request.action} → $code")
+        return result
+    }
 
     override fun health(): JSONObject {
         val ctx = Graph.appContext

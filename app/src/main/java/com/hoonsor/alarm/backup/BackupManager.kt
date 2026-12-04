@@ -2,7 +2,7 @@ package com.hoonsor.alarm.backup
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
+import tw.hoonsor.log.HLog
 import androidx.room.withTransaction
 import com.hoonsor.alarm.BuildConfig
 import com.hoonsor.alarm.Graph
@@ -336,7 +336,7 @@ object BackupManager {
         staging.deleteRecursively()
 
         Graph.scheduler.rescheduleAll("匯入備份")
-        Graph.appScope.launch { runCatching { TtsEngine.prepareAll() }.onFailure { Log.w(TAG, "tts prepare failed", it) } }
+        Graph.appScope.launch { runCatching { TtsEngine.prepareAll() }.onFailure { HLog.w(TAG, "tts prepare failed", it) } }
         if (mode == ImportMode.REPLACE) {
             Graph.appScope.launch { runCatching { Graph.repo.purgeUnusedImages(oldImages); Graph.repo.purgeUnusedSounds(oldSounds) } }
         }

@@ -7,7 +7,7 @@ import android.media.RingtoneManager
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.util.Log
+import tw.hoonsor.log.HLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -45,7 +45,7 @@ object SoundStore {
                 return@runCatching null
             }
             file.absolutePath
-        }.onFailure { Log.e(TAG, "import failed", it) }.getOrNull()
+        }.onFailure { HLog.e(TAG, "import failed", it) }.getOrNull()
     }
 
     fun toUri(value: String): Uri = if (value.startsWith("/")) Uri.fromFile(File(value)) else Uri.parse(value)
@@ -103,11 +103,11 @@ object SoundPreview {
                 start()
                 setOnCompletionListener { this@SoundPreview.stop(); onComplete() }
             }
-        }.onFailure { Log.w("SoundPreview", "preview failed", it) }.getOrNull()
+        }.onFailure { HLog.w("SoundPreview", "preview failed", it) }.getOrNull()
         if (boostDb > 0) player?.let { p ->
             enhancer = runCatching {
                 LoudnessEnhancer(p.audioSessionId).apply { setTargetGain(boostDb * 100); enabled = true }
-            }.onFailure { Log.w("SoundPreview", "boost failed", it) }.getOrNull()
+            }.onFailure { HLog.w("SoundPreview", "boost failed", it) }.getOrNull()
         }
         playingValue = if (player != null) (value ?: "") else null
     }

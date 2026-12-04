@@ -108,6 +108,13 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- android-logkit：匯出 Log 的唯讀分享（只開放 cache/hlog-export/ 的匯出檔） -->
+        <provider
+            android:name="tw.hoonsor.log.HLogProvider"
+            android:authorities="${applicationId}.hlog"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- Hoonsor Agent API：語音總控用 describe／execute／health 操作鬧鐘與計時器 -->
         <provider
             android:name=".agent.AgentProvider"

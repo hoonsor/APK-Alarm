@@ -23,7 +23,8 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.util.Log
+import tw.hoonsor.log.HLog
+import com.hoonsor.alarm.scheduler.AlarmScheduler
 import com.hoonsor.alarm.Graph
 import com.hoonsor.alarm.scheduler.FireType
 import com.hoonsor.alarm.sound.SoundStore
@@ -68,20 +69,62 @@ class RingingService : Service() {
         }
     }
 
-    private val timeout = Runnable { finishRing(snoozeMs = null, missed = true) }
+    private val timeout = Runnable {
+        HLog.w(TAG, "響鈴 ${TIMEOUT_MS / 60_000} 分鐘無人處理，自動停止並留下已錯過通知")
+        finishRing(snoozeMs = null, missed = true)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        HLog.i(TAG, "響鈴前台服務 onCreate")
+    }
+
+    /** Log 用的響鈴描述：只記類型、id、時間與模式，不記標題與備註（使用者內容） */
+    private fun describe(info: RingInfo): String {
+        val mode = when {
+            info.silent -> "純震動"
+            info.speakFile != null -> "語音檔" + if (info.speakOnce) "（念一次轉鈴聲）" else ""
+            info.speakText != null -> "內建語音（${info.speakText.length} 字）" + if (info.speakOnce) "（念一次轉鈴聲）" else ""
+            else -> "鈴聲"
+        }
+        return "${info.type}#${info.id} 預定 ${AlarmScheduler.stamp(info.triggerAt)}，$mode，音量 ${info.volume?.let { "$it%" } ?: "沿用"}" +
+            (if (info.vibrate) "，震動" else "") + (if (info.isTest) "，測試" else "")
+    }
+
+    /** 被別的 APP（例如語音總控播報）搶走或還回音訊焦點時記下來 */
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        val text = when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> "取回"
+            AudioManager.AUDIOFOCUS_LOSS -> "永久失去（AUDIOFOCUS_LOSS）"
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> "暫時失去（AUDIOFOCUS_LOSS_TRANSIENT）"
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> "暫時失去可降音量（LOSS_TRANSIENT_CAN_DUCK）"
+            else -> "變化 $change"
+        }
+        HLog.w(TAG, "響鈴中音訊焦點$text（鈴聲照常播放）")
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
                 val info = RingInfo.from(intent)
                 if (info == null) {
+                    HLog.w(TAG, "收到 START 但沒有響鈴資料，停止服務")
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                _current.value?.let { HLog.w(TAG, "新響鈴取代進行中的 ${it.type}#${it.id}") }
                 _current.value = info
-                startForegroundCompat(info)
+                HLog.i(TAG, "開始響鈴 ${describe(info)}，觸發後 ${(System.currentTimeMillis() - info.triggerAt) / 1000} 秒")
+                try {
+                    startForegroundCompat(info)
+                } catch (e: Exception) {
+                    // Android 12+ 背景啟動前台服務被拒（ForegroundServiceStartNotAllowedException）等
+                    HLog.e(TAG, "startForeground 失敗 ${info.type}#${info.id}", e)
+                    throw e
+                }
+                checkNotificationBlocks()
                 stopAlert()
                 startAlert(info)
                 handler.removeCallbacks(timeout)
@@ -93,11 +136,30 @@ class RingingService : Service() {
                     }
                 }
             }
-            ACTION_DISMISS -> finishRing(snoozeMs = null, missed = false)
-            ACTION_SNOOZE -> finishRing(snoozeMs = intent.getIntExtra(EXTRA_MINUTES, 5) * 60_000L, missed = false)
-            else -> if (_current.value == null) stopSelf()
+            ACTION_DISMISS -> {
+                HLog.i(TAG, "使用者停止響鈴")
+                finishRing(snoozeMs = null, missed = false)
+            }
+            ACTION_SNOOZE -> {
+                val minutes = intent.getIntExtra(EXTRA_MINUTES, 5)
+                HLog.i(TAG, "使用者按貪睡 $minutes 分鐘")
+                finishRing(snoozeMs = minutes * 60_000L, missed = false)
+            }
+            else -> {
+                HLog.w(TAG, "onStartCommand 未知動作 ${intent?.action}（系統重啟服務？）")
+                if (_current.value == null) stopSelf()
+            }
         }
         return START_NOT_STICKY
+    }
+
+    /** 通知被關、全螢幕通知權限被收回時，響鈴畫面不會自己跳出來（只剩聲音與通知列） */
+    private fun checkNotificationBlocks() {
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) HLog.w(TAG, "通知已被關閉：響鈴畫面與停止按鈕可能看不到")
+        if (Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()) {
+            HLog.w(TAG, "全螢幕通知權限被擋（USE_FULL_SCREEN_INTENT）：鎖定畫面不會自動跳出響鈴畫面")
+        }
     }
 
     private fun startForegroundCompat(info: RingInfo) {
@@ -121,8 +183,21 @@ class RingingService : Service() {
             val am = getSystemService(AudioManager::class.java)
             focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(alarmAttrs)
+                .setOnAudioFocusChangeListener(focusListener, handler)
                 .build()
-                .also { am.requestAudioFocus(it) }
+                .also {
+                    val r = am.requestAudioFocus(it)
+                    // 這裡拿到焦點時，正在播的語音總控播報／音樂會收到 AUDIOFOCUS_LOSS_TRANSIENT 而暫停
+                    HLog.i(
+                        TAG,
+                        "要求音訊焦點 GAIN_TRANSIENT（鬧鐘用途）結果 " + when (r) {
+                            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> "GRANTED"
+                            AudioManager.AUDIOFOCUS_REQUEST_FAILED -> "FAILED（例如通話中）"
+                            AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> "DELAYED"
+                            else -> r.toString()
+                        } + "，系統音訊模式 ${am.mode}，音樂正在播放=${am.isMusicActive}",
+                    )
+                }
 
             applyAlarmVolume(info.volume)
             volume = if (Graph.settings.rampSeconds <= 0) 1f else 0.15f
@@ -160,13 +235,15 @@ class RingingService : Service() {
             Settings.System.DEFAULT_NOTIFICATION_URI,
         )
         player = candidates.firstNotNullOfOrNull { createPlayer(it, loop = true) }
-        if (player == null) Log.e(TAG, "no playable ringtone; vibration only")
+        if (player == null) HLog.e(TAG, "沒有可播放的鈴聲，只剩震動")
+        else HLog.i(TAG, "鈴聲開始播放")
     }
 
     /** 播放語音檔（雲端快取或內建 TTS 轉出的檔案），最大音量＋增幅；念完停一下再重念或轉鈴聲 */
     private fun startSpeechFile(info: RingInfo, path: String): Boolean {
         val p = createPlayer(Uri.fromFile(File(path)), loop = false, fullVolume = true) ?: return false
         speechActive = true
+        HLog.i(TAG, "語音檔開始播放（${File(path).length() / 1024} KB）")
         attachBoost(p)
         p.setOnCompletionListener { mp ->
             handler.postDelayed({
@@ -196,7 +273,7 @@ class RingingService : Service() {
         val fallback = Runnable {
             if (!done && _current.value != null) {
                 done = true
-                Log.w(TAG, "system TTS unavailable; ringtone fallback")
+                HLog.w(TAG, "手機內建 TTS 無法使用（初始化失敗、不支援中文或逾時），改播鈴聲")
                 shutdownTts()
                 startRingtone(info)
             }
@@ -252,7 +329,7 @@ class RingingService : Service() {
                 setTargetGain(db * 100)
                 enabled = true
             }
-        }.onFailure { Log.w(TAG, "LoudnessEnhancer failed", it) }.getOrNull()
+        }.onFailure { HLog.w(TAG, "語音增幅 LoudnessEnhancer 失敗", it) }.getOrNull()
     }
 
     private fun releaseBoost() {
@@ -279,7 +356,7 @@ class RingingService : Service() {
             if (Graph.settings.savedAlarmVolume < 0) Graph.settings.savedAlarmVolume = current
             val target = ((max * percent + 50) / 100).coerceIn(1, max)
             am.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
-        }.onFailure { Log.w(TAG, "set alarm volume failed", it) }
+        }.onFailure { HLog.w(TAG, "調整鬧鐘音量失敗", it) }
     }
 
     private fun restoreAlarmVolume() {
@@ -299,7 +376,7 @@ class RingingService : Service() {
             setVolume(v, v)
             start()
         }
-    }.onFailure { Log.w(TAG, "player failed: $uri", it) }.getOrNull()
+    }.onFailure { HLog.w(TAG, "播放器建立失敗：${uri.scheme}（${uri.lastPathSegment?.length ?: 0} 字元）", it) }.getOrNull()
 
     private fun stopAlert() {
         handler.removeCallbacks(rampStep)
@@ -310,7 +387,10 @@ class RingingService : Service() {
         player = null
         runCatching { vibrator?.cancel() }
         vibrator = null
-        focusRequest?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
+        focusRequest?.let {
+            getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it)
+            HLog.i(TAG, "放開音訊焦點（被暫停的播報／音樂可以繼續）")
+        }
         focusRequest = null
         restoreAlarmVolume()
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -320,12 +400,22 @@ class RingingService : Service() {
     private fun finishRing(snoozeMs: Long?, missed: Boolean) {
         handler.removeCallbacks(timeout)
         val info = _current.value
+        if (info != null) {
+            HLog.i(
+                TAG,
+                "響鈴結束 ${info.type}#${info.id}：" + when {
+                    missed -> "逾時自動停止"
+                    snoozeMs != null -> "貪睡 ${snoozeMs / 60_000} 分鐘"
+                    else -> "停止"
+                } + "，共響 ${(System.currentTimeMillis() - info.triggerAt) / 1000} 秒（從預定時間算）",
+            )
+        }
         stopAlert()
         _current.value = null
         if (info != null && !info.isTest) {
             val app = applicationContext
             Graph.appScope.launch {
-                runCatching { bookkeeping(info, snoozeMs) }.onFailure { Log.e(TAG, "bookkeeping failed", it) }
+                runCatching { bookkeeping(info, snoozeMs) }.onFailure { HLog.e(TAG, "響鈴結束後更新資料失敗", it) }
                 if (missed) Notifications.postMissed(app, info)
             }
         }
@@ -354,6 +444,7 @@ class RingingService : Service() {
     }
 
     override fun onDestroy() {
+        HLog.i(TAG, "響鈴前台服務 onDestroy" + (_current.value?.let { "（仍在響 ${it.type}#${it.id}，被系統結束？）" } ?: ""))
         handler.removeCallbacksAndMessages(null)
         stopAlert()
         super.onDestroy()

@@ -3,7 +3,7 @@ package com.hoonsor.alarm.data
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import android.util.Log
+import tw.hoonsor.log.HLog
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -38,7 +38,7 @@ object KeyVault {
         val iv = c.iv
         val data = c.doFinal(plain.toByteArray(Charsets.UTF_8))
         Base64.encodeToString(iv + data, Base64.NO_WRAP)
-    }.onFailure { Log.e("KeyVault", "encrypt failed", it) }.getOrNull()
+    }.onFailure { HLog.e("KeyVault", "encrypt failed", it) }.getOrNull()
 
     fun decrypt(cipherText: String?): String? {
         if (cipherText.isNullOrBlank()) return null
@@ -49,6 +49,6 @@ object KeyVault {
             val c = Cipher.getInstance(TRANSFORM)
             c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
             String(c.doFinal(data), Charsets.UTF_8)
-        }.onFailure { Log.e("KeyVault", "decrypt failed", it) }.getOrNull()
+        }.onFailure { HLog.e("KeyVault", "decrypt failed", it) }.getOrNull()
     }
 }

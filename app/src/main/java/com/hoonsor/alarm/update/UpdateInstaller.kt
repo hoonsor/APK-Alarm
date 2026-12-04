@@ -8,7 +8,7 @@ import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.util.Log
+import tw.hoonsor.log.HLog
 import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -144,7 +144,7 @@ object UpdateInstaller {
             PackageInstaller.STATUS_FAILURE_BLOCKED -> "安裝被系統阻擋，請確認已允許「安裝不明應用程式」"
             else -> "安裝失敗：${message ?: "未知錯誤（$status）"}"
         }
-        Log.w(TAG, "安裝失敗 status=$status message=$message")
+        HLog.w(TAG, "安裝失敗 status=$status message=$message")
         _installError.value = text
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }

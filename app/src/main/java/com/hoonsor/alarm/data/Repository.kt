@@ -18,7 +18,7 @@ class Repository(private val db: AppDatabase, private val scheduler: AlarmSchedu
 
     suspend fun addAlarm(alarm: AlarmEntity): Long {
         val id = alarms.insert(alarm)
-        scheduler.rescheduleAll("新增鬧鐘")
+        scheduler.rescheduleAll("新增鬧鐘#$id ${"%02d:%02d".format(alarm.hour, alarm.minute)}")
         if (alarm.speakMemo) prepareTtsAsync(id)
         return id
     }
@@ -32,7 +32,7 @@ class Repository(private val db: AppDatabase, private val scheduler: AlarmSchedu
             next.copy(snoozeUntil = null, notBefore = if (next.daysMask != 0) null else next.notBefore, skipUntil = null)
         } else next
         alarms.update(cleaned)
-        scheduler.rescheduleAll(reason)
+        scheduler.rescheduleAll("$reason#$id ${"%02d:%02d".format(cleaned.hour, cleaned.minute)}${if (cleaned.enabled) "" else "（停用）"}")
         val speechChanged = cleaned.memo != current.memo || cleaned.hour != current.hour ||
             cleaned.minute != current.minute || !current.speakMemo
         if (cleaned.speakMemo && speechChanged) prepareTtsAsync(id)
@@ -66,7 +66,7 @@ class Repository(private val db: AppDatabase, private val scheduler: AlarmSchedu
     suspend fun deleteAlarms(ids: List<Long>): List<AlarmEntity> {
         val removed = alarms.getMany(ids)
         alarms.deleteIds(ids)
-        scheduler.rescheduleAll("刪除鬧鐘")
+        scheduler.rescheduleAll("刪除鬧鐘#${ids.joinToString(",")}")
         return removed
     }
 
@@ -167,7 +167,7 @@ class Repository(private val db: AppDatabase, private val scheduler: AlarmSchedu
             val target = com.hoonsor.alarm.domain.NextTrigger.nextRegular(a.copy(skipUntil = null), now) ?: return@forEach
             alarms.update(a.copy(skipUntil = target, snoozeUntil = null))
         }
-        scheduler.rescheduleAll("略過下次")
+        scheduler.rescheduleAll("略過下次#${ids.joinToString(",")}")
     }
 
     suspend fun unskip(ids: List<Long>) {
@@ -177,7 +177,7 @@ class Repository(private val db: AppDatabase, private val scheduler: AlarmSchedu
 
     suspend fun setEnabled(ids: List<Long>, enabled: Boolean) {
         alarms.getMany(ids).forEach { alarms.update(it.copy(enabled = enabled, snoozeUntil = null)) }
-        scheduler.rescheduleAll(if (enabled) "啟用鬧鐘" else "停用鬧鐘")
+        scheduler.rescheduleAll((if (enabled) "啟用鬧鐘#" else "停用鬧鐘#") + ids.joinToString(","))
     }
 
     // ---------- 計時器 ----------

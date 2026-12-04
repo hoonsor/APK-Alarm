@@ -25,6 +25,8 @@
 
 - **備份與還原**：鬧鐘、群組、計時器與設定可打包成一個備份檔（可選擇是否包含圖片與鈴聲）。可以「分享」給 LINE、新增至 Dropbox、上傳到雲端硬碟等任何 App，或「儲存到檔案」；匯入可選「合併」或「取代」。手機開啟 Google 備份時，Android 也會自動備份並在重新安裝或換手機時還原。
 - **每日自動備份到 Dropbox**（Android 10 以上）：每天自動把完整備份（含響鈴圖片與自訂鈴聲）存到手機的 `Documents/HoonsorBackup/HoonsorAlarm/`，檔名是日期時間（例如 `HoonsorAlarm-20261110-0930.zip`）；用 Dropsync 把 `HoonsorBackup` 資料夾同步到 Dropbox。內容沒變就不另存，只留最近 7 份；MiniMax API key 不備份。設定頁「備份與還原」可開關、看上次備份時間、按「立即備份」。**還原**：按「從檔案匯入…」，到「文件（Documents）› HoonsorBackup › HoonsorAlarm」選最新的檔，換新手機選「取代」；新手機還沒有這個資料夾時，先用 Dropsync 把 Dropbox 的 `HoonsorBackup` 同步回手機，或從 Dropbox App 下載該檔再匯入。
+- **自選備份資料夾**（v0.15.0）：設定頁「備份與還原 › 每日自動備份」按「選擇備份資料夾…」，用系統的資料夾選擇器挑任何資料夾（例如 Dropsync 同步的資料夾或 SD 卡），之後每日自動備份與「立即備份」都寫到那裡；說明文字會顯示目前的資料夾。按「改回預設資料夾」回到 `Documents/HoonsorBackup/HoonsorAlarm/`。資料夾被刪除或權限被收回時，狀態列會提示重新選擇。
+- **問題排查紀錄（匯出 Log）**（v0.15.0）：設定頁最下面「問題排查紀錄」。APP 會在手機上記錄鬧鐘排程與取消、觸發（主排程／備援、延遲幾秒）、響鈴前台服務啟停、**響鈴開始與結束（精確到毫秒）**、音訊焦點（響鈴會讓正在播的語音總控播報／音樂暫停，放開後才能繼續）、貪睡、停止、開機重排、精準鬧鐘權限不足、全螢幕通知被擋與錯誤。出問題時按「分享 Log」傳到 LINE／雲端硬碟，或「存成檔案」，把文字檔交給 AI 排查。不記鬧鐘標籤與備註；身分證、手機、Email、API key 會自動遮罩；只存在手機上，約 1 MB 後自動覆蓋舊的；「清除」可以清空。
 - **免接線更新**：每天開啟時自動檢查 GitHub 上的新版，也可在設定頁按「檢查更新」；確認後直接下載並交給系統安裝，鬧鐘資料保留、更新完自動重新排程。也支援用 Obtainium 追蹤更新。
 
 ## 為什麼比一般鬧鐘可靠
@@ -98,9 +100,17 @@ app/src/main/java/com/hoonsor/alarm/
 ├── tts/TtsEngine.kt       語音播報（念出文字、MiniMax 預先產生與快取）
 ├── voice/                 語音辨識畫面、AI 解析（AiParser）與離線規則解析
 └── ui/                    鬧鐘、計時器、碼錶、可靠度、設定畫面
-app/src/main/java/tw/hoonsor/backup/   共用模組 android-auto-backup（每日自動備份，勿直接改，改模組庫）
+app/src/main/java/tw/hoonsor/backup/   共用模組 android-auto-backup 1.1.0（每日自動備份、自選資料夾，勿直接改，改模組庫）
+app/src/main/java/tw/hoonsor/log/      共用模組 android-logkit 1.0.0（APP 內 Log 與匯出，勿直接改，改模組庫）
 ```
+
+## 給接手的 AI：Log 規則（android-logkit）
+
+- 用 `tw.hoonsor.log.HLog.i/w/e(tag, msg[, e])`，不要再用 `android.util.Log`（HLog 會同時鏡像到 logcat，標籤 `H/<tag>`）。`AlarmApp.onCreate` 第一行 `HLog.init`，名稱 `HoonsorAlarm`（LAB 版 `HoonsorAlarm-LAB`）。
+- **不記使用者內容**：鬧鐘標籤、備註、語音文字只記 id、時間、長度；不記 API key。
+- 現有記錄點：`scheduler/AlarmScheduler.kt`（每次重排的原因與所有排程 id＠時間、取消的 requestCode、精準鬧鐘權限不足、排程失敗）、`scheduler/Receivers.kt`（AlarmReceiver 收到觸發、主／備援、延遲秒數、不響原因、啟動前台服務、例外；SystemEventReceiver 開機／改時間／更新）、`ringing/RingingService.kt`（onCreate／onDestroy、開始響鈴、音訊焦點要求結果與之後的焦點變化、鈴聲／語音開始、TTS 退回鈴聲、貪睡、停止、逾時、響鈴結束與時長、通知或全螢幕通知被擋、startForeground 失敗）、`ringing/RingingActivity.kt`（畫面開啟）、`agent/AgentProvider.kt`（execute 動作名與結果碼）、`data/Repository.kt`（重排原因帶上鬧鐘 id 與時間）、各處既有的 catch。
+- 新增排程、服務、音訊或背景工作時，照同樣方式補記錄點。
 
 ## 版本
 
-目前 v0.14.0。進度與待辦見 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
+目前 v0.15.0。進度與待辦見 [PROJECT_STATUS.md](PROJECT_STATUS.md)。

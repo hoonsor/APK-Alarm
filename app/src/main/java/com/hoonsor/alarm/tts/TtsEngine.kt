@@ -1,6 +1,6 @@
 package com.hoonsor.alarm.tts
 
-import android.util.Log
+import tw.hoonsor.log.HLog
 import com.hoonsor.alarm.Graph
 import com.hoonsor.alarm.data.AlarmEntity
 import com.hoonsor.alarm.data.KeyVault
@@ -106,7 +106,7 @@ object TtsEngine {
             if (old != null && old != file.absolutePath) runCatching { File(old).delete() }
             "已產生雲端語音"
         } catch (e: Exception) {
-            Log.w(TAG, "prepare failed", e)
+            HLog.w(TAG, "prepare failed", e)
             "雲端語音產生失敗，響鈴時改用手機內建語音（${e.message}）"
         }
     }
