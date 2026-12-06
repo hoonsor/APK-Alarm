@@ -354,7 +354,7 @@ public final class HLog {
 
     // ---------------- 傳給 Claude（1.1.0） ----------------
 
-    public static final String REASON_MANUAL = "手動（傳給 Claude）";
+    public static final String REASON_MANUAL = "手動按「傳給 Claude」";
     public static final String REASON_DAILY = "每日自動";
     public static final String REASON_CRASH = "閃退或沒有回應後自動";
     public static final String REASON_VOICE = "語音指令";
