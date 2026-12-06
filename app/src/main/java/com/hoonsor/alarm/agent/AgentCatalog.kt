@@ -142,6 +142,13 @@ object AgentCatalog {
             target("要刪除的計時器（比對名稱或群組）"),
             listOf("刪掉煮麵的計時器", "把所有計時器都刪除"),
         ),
+        HoonsorAgent.action(
+            "log_upload", "上傳 Log",
+            "把倬的鬧鐘的問題排查紀錄（Log）存到備份資料夾，Dropsync 同步後電腦上的 Claude 就能直接讀。",
+            "reversible",
+            obj(),
+            listOf("把鬧鐘的 Log 傳上去", "鬧鐘剛剛怪怪的，把紀錄傳給電腦", "上傳鬧鐘的 Log"),
+        ),
     )
 
     private const val KEEP_WORDS = "使用者明確說「固定」「重複」「常駐」「保留」「響完不要刪」時才給 false"

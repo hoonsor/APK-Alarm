@@ -46,8 +46,20 @@ object AlarmAgent {
             "timer_start" -> timerStart(p, req.dryRun)
             "timer_control" -> timerControl(p, req.dryRun)
             "timer_delete" -> timerDelete(p, req.dryRun, req.confirmToken)
+            "log_upload" -> logUpload(req.dryRun)
             else -> HoonsorAgent.fail(HoonsorAgent.NOT_FOUND, "倬的鬧鐘沒有「${req.action}」這個動作。")
         }
+    }
+
+    /** 把 Log 存到備份資料夾（execute 已在 SDK 背景執行緒，直接同步寫檔） */
+    private fun logUpload(dryRun: Boolean): JSONObject {
+        if (dryRun) return HoonsorAgent.ok("會把鬧鐘的 Log 存到備份資料夾。")
+        val file = try {
+            tw.hoonsor.log.HLog.upload(Graph.appContext, tw.hoonsor.log.HLog.REASON_VOICE)
+        } catch (e: Exception) {
+            return HoonsorAgent.fail(HoonsorAgent.INTERNAL, "Log 上傳失敗：${e.message}")
+        }
+        return HoonsorAgent.ok("已經把鬧鐘的 Log 傳上去了，Dropsync 同步後電腦就看得到。", JSONObject().put("file", file))
     }
 
     // ---------- 讀資料 ----------

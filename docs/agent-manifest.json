@@ -437,6 +437,21 @@
           }
         }
       }
+    },
+    {
+      "examples": [
+        "把鬧鐘的 Log 傳上去",
+        "鬧鐘剛剛怪怪的，把紀錄傳給電腦",
+        "上傳鬧鐘的 Log"
+      ],
+      "name": "log_upload",
+      "description": "把倬的鬧鐘的問題排查紀錄（Log）存到備份資料夾，Dropsync 同步後電腦上的 Claude 就能直接讀。",
+      "risk": "reversible",
+      "title": "上傳 Log",
+      "params": {
+        "type": "object",
+        "properties": {}
+      }
     }
   ]
 }

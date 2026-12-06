@@ -58,6 +58,11 @@
 | timer_start | reversible | seconds, label?, group?, auto_delete? | 計時十分鐘 | id、ends_at、auto_delete；undo＝timer_delete |
 | timer_control | reversible | ids? / query? / all?, command（pause／resume／reset） | 暫停計時器 | ids；pause↔resume 可 undo |
 | timer_delete | destructive | ids? / query? / all? | 刪掉煮麵的計時器 | ids |
+| log_upload | reversible | — | 把鬧鐘的 Log 傳上去 | file（檔名，v0.16.0 新增） |
+
+## log_upload（v0.16.0）
+
+把問題排查紀錄（Log）寫進備份資料夾（跟每日自動備份同一個，預設 `Documents/HoonsorBackup/HoonsorAlarm/`），檔名 `HoonsorAlarm-log-yyyyMMdd-HHmmss.txt`，只留最近 5 份；Dropsync 同步後電腦上的 Claude 可直接讀。execute 在 SDK 背景執行緒，直接同步呼叫 `HLog.upload`；成功回 `data.file`，失敗回 `INTERNAL`「Log 上傳失敗：原因」；dryRun 只回說明、不寫檔。`timeoutMs` 15 秒。
 
 ## 錯誤
 

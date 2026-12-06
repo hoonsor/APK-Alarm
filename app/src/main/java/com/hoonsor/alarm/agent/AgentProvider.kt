@@ -18,6 +18,10 @@ class AgentProvider : HoonsorAgentProvider() {
     override fun describe(): JSONObject =
         AgentCatalog.describe(context?.packageName ?: BuildConfig.APPLICATION_ID, BuildConfig.VERSION_NAME)
 
+    /** log_upload 要寫檔，給 15 秒（協定上限 30 秒）；其餘照預設 */
+    override fun timeoutMs(action: String): Long =
+        if (action == "log_upload") 15_000L else super.timeoutMs(action)
+
     /** SDK 已經在背景執行緒呼叫，這裡直接等 Repository 的 suspend 函式做完 */
     override fun execute(request: AgentRequest): JSONObject {
         val result = try {

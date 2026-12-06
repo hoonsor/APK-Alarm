@@ -1,8 +1,8 @@
 # PROJECT_STATUS
 
 - 專案：鬧鐘（HoonsorAlarm）
-- 目前版本：v0.15.0（分支 feat/logkit-backup，尚未合併、尚未發版）
-- 最後更新：2026/12/05
+- 目前版本：v0.16.0（分支 feat/log-upload，從 v0.15.0 接續，尚未合併、尚未發版）
+- 最後更新：2026/12/06
 
 ## 發布流程（免接線更新）
 
@@ -13,6 +13,11 @@
 - 第一次從 debug 版換成正式簽章版：先備份 → 解除安裝 → 安裝正式版 → 匯入備份（只需一次）。
 
 ## 版本紀錄
+
+### v0.16.0 — 2026/12/06
+- feat: 傳給 Claude（hoonsor-kit android-logkit 1.0.0 → 1.1.0）：設定頁「問題排查紀錄」第一顆主要按鈕「傳給 Claude」，把完整 Log 存成 `HoonsorAlarm-log-日期-時間.txt`，放在跟每日自動備份同一個資料夾（預設 `Documents/HoonsorBackup/HoonsorAlarm/`），Dropsync 同步後電腦上的 Claude 可直接讀，只留最近 5 份；「分享 Log」改次要按鈕；新增上傳狀態與資料夾說明、「自動傳給 Claude」開關（預設開：每天一次、閃退或沒有回應後下次打開）
+- feat(agent): 新增語音動作 `log_upload`（上傳 Log，reversible，無參數，第 12 個動作；只新增不改既有，相容檢查通過）。對語音總控說「把鬧鐘的 Log 傳上去」；execute 在 SDK 背景執行緒，直接同步呼叫 `HLog.upload`，`timeoutMs` 15 秒
+- 原因：倬要省掉「手機匯出 → 傳到電腦 → 貼給 Claude」
 
 ### v0.15.0 — 2026/12/05
 - feat: 問題排查紀錄（hoonsor-kit android-logkit 1.0.0）：設定頁新增「問題排查紀錄」，可「分享 Log」「存成檔案」「清除」。記錄鬧鐘排程與取消（id＋時間，不記標籤）、AlarmReceiver 觸發（主排程／備援、延遲秒數）、響鈴前台服務啟停、響鈴開始與結束（毫秒）、音訊焦點要求結果與被搶、貪睡、停止、逾時、開機重排、精準鬧鐘權限不足、全螢幕通知被擋、Agent API 動作與結果碼、所有原本的錯誤紀錄。原因：倬懷疑早上 7 點鬧鐘響時把語音總控的播報中斷，需要精確的響鈴開始／結束與音訊焦點時間點對照
@@ -171,6 +176,9 @@
 
 ## 待辦
 
+- [ ] v0.16.0 待實機驗證：按「傳給 Claude」後，備份資料夾出現 `HoonsorAlarm-log-…txt` 並同步到 Dropbox
+- [ ] v0.16.0 待實機驗證：對語音總控說「把鬧鐘的 Log 傳上去」能成功並回報
+
 - [ ] v0.15.0 實機驗證（模擬器不驗）：①設定頁「選擇備份資料夾…」實際選取一個資料夾 → 「立即備份」檔案出現在該資料夾 → 「改回預設資料夾」（模擬器選資料夾會讓 System UI ANR）②「問題排查紀錄 › 存成檔案」存到下載資料夾 ③「分享 Log」傳到 LINE／雲端硬碟 ④早上 7 點鬧鐘響後匯出 Log，對照語音總控的 Log 看「開始響鈴」「要求音訊焦點」「放開音訊焦點」與播報中斷的時間
 - [ ] v0.14.0 實機驗證：語音總控說「設定下週一九點開會的一次性鬧鐘」→ 卡片顯示一次性 · 下週一日期；編輯面板指定／取消日期；改成重複後日期消失
 - [ ] v0.13.0 實機驗證：設定頁「立即備份」在 `Documents/HoonsorBackup/HoonsorAlarm/` 產生 zip、內容沒變再按不另存（自動排程）、Dropsync 同步到 Dropbox、用「從檔案匯入…」選該檔還原（含圖片與鈴聲）、關閉開關後不再排程
@@ -216,3 +224,11 @@
 - 未完成：尚未 push、未合併 main、未打 tag、未發版；未實機驗證（見待辦 v0.13.0）
 - 下一步：實機驗證後合併 main（合併前打 `pre-merge-v0.13.0`），push main 與 `v0.13.0` tag 發版；語音總控說明書（APK-VoiceHub docs/manual/MANUAL.md）「倬的鬧鐘」一章可補一句自動備份位置
 - 環境注意：worktree 需要自己的 `local.properties`（已從原資料夾複製，被 .gitignore 忽略）；沒有新增環境變數或套件
+
+### 2026-12-06 — 電腦 A（Claude 子代理，worktree `D:\dev\wt\HoonsorAlarm-logkit`，分支 `feat/log-upload`）
+- 完成：android-logkit 升 1.1.0（HLog.java、HLogTest.kt 換成模組版；專案原本的 HLog.java 與模組 1.0.0 完全相同，沒有自己的改動要合併）；`ui/settings/LogCard.kt` 加「傳給 Claude」、上傳狀態、自動傳開關；語音動作 `log_upload`（AgentCatalog、AlarmAgent、AgentProvider.timeoutMs、docs/agent-manifest.json、docs/AGENT_API.md）；README 說明；版本 v0.16.0（versionCode 25）
+- 決定＋原因：語音動作直接同步呼叫 `HLog.upload`，因為 execute 本來就在 SDK 背景執行緒；`timeoutMs` 給 15 秒；dryRun 只回說明不寫檔；語音裡的 APP 名稱用「鬧鐘」；分支從本機的 origin/main（8addb96，v0.15.0）開，因為當時 `git fetch` 連不上 github.com
+- 放棄＋原因：沒有放棄既有方案
+- 未完成：實機驗證（見待辦）；push、合併、tag 與發版由主線做；語音總控 MANUAL.md 由主線寫（中文名「倬的鬧鐘」，套件名 `com.hoonsor.alarm`）
+- 下一步：主線確認 origin/main 是否有比 v0.15.0 更新的提交（有的話 rebase）→ 模擬器與實機驗證 → 合併發版
+- 環境注意：沒有新增環境變數或套件；Dropsync 要同步備份資料夾
