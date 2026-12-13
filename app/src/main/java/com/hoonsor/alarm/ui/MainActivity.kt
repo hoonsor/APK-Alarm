@@ -81,7 +81,15 @@ private enum class Tab(val label: String, val glyph: Glyph) {
     ALARMS("鬧鐘", Glyph.Alarm), TIMER("計時器", Glyph.Hourglass), STOPWATCH("碼錶", Glyph.Stopwatch)
 }
 
-private enum class Overlay { NONE, HEALTH, SETTINGS, VOICE }
+private enum class Overlay { NONE, HEALTH, SETTINGS, VOICE, CALENDAR }
+
+/** 外部（語音總控）要求開啟的畫面；MainScreen 看到後切過去並清掉 */
+object UiRequests {
+    const val ACTION_CALENDAR_IMPORT = "com.hoonsor.alarm.action.CALENDAR_IMPORT"
+    const val EXTRA_RANGE_DAYS = "rangeDays"
+    /** 要開「從行事曆匯入」時的範圍天數；0＝沒有要求 */
+    val calendarImport = androidx.compose.runtime.mutableIntStateOf(0)
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -101,11 +109,17 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // 每次開啟 App 都全量重排一次，確保系統登記與資料庫一致
         lifecycleScope.launch { Graph.scheduler.rescheduleAll("開啟 App") }
+        // 行事曆提醒跟著事件改時間（沒有匯入過就什麼都不做）
+        com.hoonsor.alarm.calendar.CalendarSync.syncAsync(this, "開啟 App")
     }
 
     /** 支援 Google 助理與其他自動化工具送來的標準 SET_ALARM / SET_TIMER Intent */
     private fun handleExternalIntent(intent: Intent?) {
         when (intent?.action) {
+            UiRequests.ACTION_CALENDAR_IMPORT -> {
+                val days = intent.getIntExtra(UiRequests.EXTRA_RANGE_DAYS, Graph.settings.calRangeDays)
+                UiRequests.calendarImport.intValue = if (days == 30) 30 else 7
+            }
             AlarmClock.ACTION_SET_ALARM -> {
                 if (!intent.hasExtra(AlarmClock.EXTRA_HOUR)) return
                 val hour = intent.getIntExtra(AlarmClock.EXTRA_HOUR, 0).coerceIn(0, 23)
@@ -148,6 +162,15 @@ private fun MainScreen() {
     var healthRefresh by remember { mutableIntStateOf(0) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { healthRefresh++ }
+    var calendarRange by rememberSaveable { mutableIntStateOf(0) }
+    val calendarRequest = UiRequests.calendarImport.intValue
+    LaunchedEffect(calendarRequest) {
+        if (calendarRequest > 0) {
+            calendarRange = calendarRequest
+            overlay = Overlay.CALENDAR
+            UiRequests.calendarImport.intValue = 0
+        }
+    }
     LaunchedEffect(healthRefresh, overlay) {
         if (overlay == Overlay.NONE) healthIssues = HealthChecker.run(context).issues
     }
@@ -192,6 +215,12 @@ private fun MainScreen() {
         when (overlay) {
             Overlay.HEALTH -> HealthScreen(onBack = { overlay = Overlay.NONE })
             Overlay.SETTINGS -> SettingsScreen(onBack = { overlay = Overlay.NONE })
+            Overlay.CALENDAR -> key(calendarRange) {
+                com.hoonsor.alarm.ui.calendar.CalendarImportScreen(
+                    onBack = { overlay = Overlay.NONE; calendarRange = 0 },
+                    initialRangeDays = calendarRange.takeIf { it > 0 },
+                )
+            }
             Overlay.VOICE -> VoiceScreen(
                 preferTimer = voiceForTimer,
                 onClose = { overlay = Overlay.NONE },
@@ -210,6 +239,7 @@ private fun MainScreen() {
                             onOpenHealth = { overlay = Overlay.HEALTH },
                             onOpenSettings = { overlay = Overlay.SETTINGS },
                             onVoice = { voiceForTimer = false; overlay = Overlay.VOICE },
+                            onOpenCalendar = { overlay = Overlay.CALENDAR },
                         )
                         Tab.TIMER -> TimerScreen(
                             timerSelection,

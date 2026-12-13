@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- 從行事曆匯入提醒鬧鐘：只在手機本機讀取，不寫入、不連網 -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <!-- 語音建立與 AI 解析 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -105,6 +108,12 @@
         <meta-data android:name="tw.hoonsor.backup.SOURCE" android:value="com.hoonsor.alarm.backup.HoonsorAlarmBackupSource" />
         <service
             android:name="tw.hoonsor.backup.BackupJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- 行事曆提醒同步：行事曆變更時（內容觸發）與每天一次 -->
+        <service
+            android:name=".calendar.CalendarSyncJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

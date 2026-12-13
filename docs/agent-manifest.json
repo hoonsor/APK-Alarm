@@ -452,6 +452,29 @@
         "type": "object",
         "properties": {}
       }
+    },
+    {
+      "examples": [
+        "打開行事曆提醒",
+        "從行事曆挑會議設鬧鐘",
+        "把這個月行事曆的重要會議設成提醒",
+        "我要匯入行事曆的事件到鬧鐘"
+      ],
+      "name": "calendar_import_open",
+      "description": "打開倬的鬧鐘的「從行事曆匯入」畫面，讓倬自己勾選手機行事曆上的會議或事件、設定開始前多久響，建立一次性提醒鬧鐘。只開畫面，不會自動建立鬧鐘，也不會讀出行事曆內容；要直接設某個時間的鬧鐘請用 alarm_create",
+      "risk": "read",
+      "title": "行事曆提醒",
+      "params": {
+        "type": "object",
+        "properties": {"range": {
+          "description": "先顯示的範圍：week＝接下來 7 天、month＝接下來 30 天；不給就用上次的選擇",
+          "type": "string",
+          "enum": [
+            "week",
+            "month"
+          ]
+        }}
+      }
     }
   ]
 }

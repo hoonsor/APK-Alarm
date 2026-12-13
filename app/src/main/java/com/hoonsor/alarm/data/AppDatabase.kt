@@ -51,6 +51,12 @@ interface AlarmDao {
     @Query("DELETE FROM alarms")
     suspend fun deleteAll()
 
+    @Query("SELECT * FROM alarms WHERE calEventId IS NOT NULL")
+    suspend fun getCalendarLinked(): List<AlarmEntity>
+
+    @Query("SELECT * FROM alarms WHERE calEventId IS NOT NULL")
+    fun observeCalendarLinked(): Flow<List<AlarmEntity>>
+
     /** 只更新語音快取欄位，避免覆蓋使用者同時進行的編輯 */
     @Query("UPDATE alarms SET ttsCachePath = :path, ttsCacheKey = :key WHERE id = :id")
     suspend fun setTtsCache(id: Long, path: String?, key: String?)
@@ -153,7 +159,7 @@ interface TimerGroupDao {
 
 @Database(
     entities = [AlarmEntity::class, TimerEntity::class, AlarmGroupEntity::class, TimerGroupEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -240,9 +246,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v9：從行事曆匯入的提醒鬧鐘（對應的事件、開始時間、提前分鐘、標題、事件是否已不見） */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `calEventId` INTEGER")
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `calBegin` INTEGER")
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `calLeadMin` INTEGER")
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `calTitle` TEXT")
+                db.execSQL("ALTER TABLE `alarms` ADD COLUMN `calMissing` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "alarm.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
     }
 }

@@ -45,6 +45,7 @@ enum class Glyph(private val d: String, private val filled: Boolean = false) {
     ChevronDown("M6 9l6 6 6-6"),
     ChevronRight("M9 6l6 6-6 6"),
     More("M12 3.25a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5zM12 10.25a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5zM12 17.25a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5z", filled = true),
+    Calendar("M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2"),
     Folder("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"),
     Music("M9 18V5l12-2v13M6 15a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM18 13a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"),
     Backspace("M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6M12 9l6 6"),

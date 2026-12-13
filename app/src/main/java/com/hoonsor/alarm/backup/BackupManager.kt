@@ -122,7 +122,10 @@ object BackupManager {
                             .putOpt("volume", a.volume)
                             .put("vibrate", a.vibrate).put("speakMemo", a.speakMemo)
                             .put("speakOnceThenRing", a.speakOnceThenRing).put("silent", a.silent)
-                            .put("autoDelete", a.autoDelete),
+                            .put("autoDelete", a.autoDelete)
+                            .putOpt("calEventId", a.calEventId).putOpt("calBegin", a.calBegin)
+                            .putOpt("calLeadMin", a.calLeadMin).putOpt("calTitle", a.calTitle)
+                            .put("calMissing", a.calMissing),
                     )
                 }
             })
@@ -287,6 +290,12 @@ object BackupManager {
                         vibrate = a.optBoolean("vibrate", true), speakMemo = a.optBoolean("speakMemo"),
                         speakOnceThenRing = a.optBoolean("speakOnceThenRing", true), silent = a.optBoolean("silent"),
                         autoDelete = a.optBoolean("autoDelete"),
+                        // 行事曆提醒：換機後事件 id 可能不同，同步時找不到會標成「事件已刪除」，不會誤響
+                        calEventId = if (a.has("calEventId")) a.optLong("calEventId") else null,
+                        calBegin = if (a.has("calBegin")) a.optLong("calBegin") else null,
+                        calLeadMin = if (a.has("calLeadMin")) a.optInt("calLeadMin") else null,
+                        calTitle = a.optStr("calTitle"),
+                        calMissing = a.optBoolean("calMissing"),
                     ),
                 )
                 alarmCount++

@@ -149,6 +149,14 @@ object AgentCatalog {
             obj(),
             listOf("把鬧鐘的 Log 傳上去", "鬧鐘剛剛怪怪的，把紀錄傳給電腦", "上傳鬧鐘的 Log"),
         ),
+        HoonsorAgent.action(
+            "calendar_import_open", "行事曆提醒",
+            "打開倬的鬧鐘的「從行事曆匯入」畫面，讓倬自己勾選手機行事曆上的會議或事件、設定開始前多久響，建立一次性提醒鬧鐘。" +
+                "只開畫面，不會自動建立鬧鐘，也不會讀出行事曆內容；要直接設某個時間的鬧鐘請用 alarm_create",
+            "read",
+            obj("range" to enumStr("先顯示的範圍：week＝接下來 7 天、month＝接下來 30 天；不給就用上次的選擇", "week", "month")),
+            listOf("打開行事曆提醒", "從行事曆挑會議設鬧鐘", "把這個月行事曆的重要會議設成提醒", "我要匯入行事曆的事件到鬧鐘"),
+        ),
     )
 
     private const val KEEP_WORDS = "使用者明確說「固定」「重複」「常駐」「保留」「響完不要刪」時才給 false"

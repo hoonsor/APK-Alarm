@@ -31,7 +31,26 @@ class Repository(private val db: AppDatabase, private val scheduler: AlarmSchedu
         val cleaned = if (next.hour != current.hour || next.minute != current.minute || next.daysMask != current.daysMask) {
             next.copy(snoozeUntil = null, notBefore = if (next.daysMask != 0) null else next.notBefore, skipUntil = null)
         } else next
-        alarms.update(cleaned)
+        val linked = calendarLink(current, cleaned)
+        alarms.update(linked)
+        return finishUpdate(id, current, linked, reason)
+    }
+
+    /**
+     * 行事曆提醒在編輯面板被改：改成重複就不再跟行事曆連動；改了時間或日期就重新算「開始前幾分鐘」，
+     * 之後事件改時間仍維持同樣的提前量。
+     */
+    private fun calendarLink(current: AlarmEntity, next: AlarmEntity): AlarmEntity {
+        if (current.calEventId == null) return next
+        if (next.daysMask != 0) return next.copy(calEventId = null, calBegin = null, calLeadMin = null, calTitle = null, calMissing = false)
+        val begin = next.calBegin ?: return next
+        if (next.hour == current.hour && next.minute == current.minute && next.notBefore == current.notBefore) return next
+        val ring = com.hoonsor.alarm.domain.CalendarImport.currentRingAt(next) ?: return next
+        val lead = ((begin - ring) / 60_000L).toInt().coerceIn(0, com.hoonsor.alarm.domain.CalendarImport.MAX_LEAD_MIN)
+        return next.copy(calLeadMin = lead)
+    }
+
+    private suspend fun finishUpdate(id: Long, current: AlarmEntity, cleaned: AlarmEntity, reason: String) {
         scheduler.rescheduleAll("$reason#$id ${"%02d:%02d".format(cleaned.hour, cleaned.minute)}${if (cleaned.enabled) "" else "（停用）"}")
         val speechChanged = cleaned.memo != current.memo || cleaned.hour != current.hour ||
             cleaned.minute != current.minute || !current.speakMemo
@@ -103,6 +122,23 @@ class Repository(private val db: AppDatabase, private val scheduler: AlarmSchedu
         candidates.filterNotNull()
             .filter { it !in inUse && it.startsWith(soundDir) }
             .forEach { runCatching { File(it).delete() } }
+    }
+
+    // ---------- 從行事曆匯入的提醒 ----------
+
+    /** 一次建立多個行事曆提醒鬧鐘（已經算好時間、過去的已排除），回傳新的 id */
+    suspend fun addCalendarAlarms(list: List<AlarmEntity>): List<Long> {
+        if (list.isEmpty()) return emptyList()
+        val ids = list.map { alarms.insert(it) }
+        scheduler.rescheduleAll("行事曆匯入 ${ids.size} 個#${ids.joinToString(",")}")
+        return ids
+    }
+
+    /** 同步或改提前時間後寫回（只寫有變的），寫完重排一次 */
+    suspend fun saveCalendarAlarms(changed: List<AlarmEntity>, reason: String) {
+        if (changed.isEmpty()) return
+        changed.forEach { alarms.update(it) }
+        scheduler.rescheduleAll("$reason#${changed.joinToString(",") { it.id.toString() }}")
     }
 
     // ---------- 群組 ----------
