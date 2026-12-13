@@ -88,6 +88,7 @@ fun AlarmsScreen(
     onOpenHealth: () -> Unit,
     onOpenSettings: () -> Unit,
     onVoice: () -> Unit,
+    onOpenCalendar: () -> Unit = {},
 ) {
     val alarms by vm.alarms.collectAsState()
     val groups by vm.groups.collectAsState()
@@ -140,6 +141,7 @@ fun AlarmsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("鬧鐘", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = C.text, modifier = Modifier.weight(1f))
                         HealthPill(healthIssues, onOpenHealth)
+                        IconButton(onClick = onOpenCalendar) { GlyphIcon(Glyph.Calendar, "從行事曆匯入", tint = C.muted) }
                         IconButton(onClick = onOpenSettings) { GlyphIcon(Glyph.Settings, "設定", tint = C.muted) }
                     }
                     val nextText = if (next != null) {
@@ -500,6 +502,8 @@ private fun AlarmTile(
                 if (alarm.snoozeUntil != null) Badge("貪睡", C.accentSoft)
                 if (skipping) Badge("略過下次", C.skip)
                 if (alarm.isCopy) Badge("副本", C.textSoft)
+                if (alarm.calMissing) Badge("事件已刪除", C.warnText)
+                else if (alarm.calEventId != null) Badge("行事曆", C.fast)
                 Text(
                     alarm.memo.ifBlank { "尚未設定提醒" },
                     fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,

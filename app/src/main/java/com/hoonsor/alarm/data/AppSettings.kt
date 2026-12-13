@@ -157,6 +157,28 @@ class AppSettings(context: Context) {
         get() = prefs.getLong("lastTimerMs", 25 * 60_000L)
         set(v) = prefs.edit().putLong("lastTimerMs", v).apply()
 
+    // ---------- 從行事曆匯入 ----------
+
+    /** 匯入畫面上方的預設提前分鐘 */
+    var calDefaultLead: Int
+        get() = prefs.getInt("calDefaultLead", com.hoonsor.alarm.domain.CalendarImport.DEFAULT_LEAD)
+        set(v) = prefs.edit().putInt("calDefaultLead", v).apply()
+
+    /** 範圍：7、30 天（自訂區間不記） */
+    var calRangeDays: Int
+        get() = prefs.getInt("calRangeDays", 7)
+        set(v) = prefs.edit().putInt("calRangeDays", v).apply()
+
+    /** 不要列出的行事曆 id */
+    var calHidden: Set<Long>
+        get() = prefs.getStringSet("calHidden", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+        set(v) = prefs.edit().putStringSet("calHidden", v.map { it.toString() }.toSet()).apply()
+
+    /** 上次同步行事曆提醒的時間與結果（可靠度頁、排查用） */
+    var calLastSyncAt: Long
+        get() = prefs.getLong("calLastSyncAt", 0)
+        set(v) = prefs.edit().putLong("calLastSyncAt", v).apply()
+
     companion object {
         const val DEFAULT_AI_BASE_URL = "https://api.minimax.io/v1"
         const val DEFAULT_AI_MODEL = "MiniMax-M3"

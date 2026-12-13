@@ -65,6 +65,12 @@ object NextTrigger {
         forAlarm(alarm, nowMs, ZoneId.systemDefault(), groupEnabled = alarm.groupId?.let { groups[it]?.enabled } ?: true)
 
     fun nextRegular(alarm: AlarmEntity, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
+        // 行事曆提醒只在事件那一天的那個時間響；錯過了（關機、事件改到更早）就不再響，不會像一般單次鬧鐘拖到隔天
+        if (alarm.daysMask == 0 && alarm.calEventId != null && alarm.notBefore != null) {
+            val day = Instant.ofEpochMilli(alarm.notBefore).atZone(zone).toLocalDate()
+            val ms = ZonedDateTime.of(day, LocalTime.of(alarm.hour, alarm.minute), zone).toInstant().toEpochMilli()
+            return ms.takeIf { it > nowMs }
+        }
         val from = maxOf(nowMs, alarm.notBefore ?: Long.MIN_VALUE)
         val start = ZonedDateTime.ofInstant(Instant.ofEpochMilli(from), zone)
         // 最多往後找 15 天：涵蓋「今天已過、下週同一天」，以及每週一次的鬧鐘被「略過下次」後要跳到兩週後

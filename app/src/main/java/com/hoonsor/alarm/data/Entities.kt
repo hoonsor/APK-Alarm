@@ -19,6 +19,9 @@ import androidx.room.PrimaryKey
  * skipUntil：「略過下次」—被略過的那一次響鈴時間（epoch ms）；這個時間（含）之前的響鈴都不排，之後恢復正常。
  * ttsCachePath / ttsCacheKey：雲端預先產生的語音檔與它對應的內容；內容不符時改用手機內建語音。
  * autoDelete：一次性鬧鐘，響完（按停止或響太久自動停止）就自動刪除；只對只響一次的鬧鐘有效，貪睡時不刪。
+ * calEventId／calBegin：從行事曆匯入的提醒鬧鐘對應的事件 id 與「那一次」的開始時間（epoch ms）；null＝一般鬧鐘。
+ * calLeadMin：開始前幾分鐘響；calTitle：匯入（或上次同步）時的事件標題，用來判斷提醒文字有沒有被手動改過。
+ * calMissing：同步時在行事曆找不到這個事件（被刪除或取消），鬧鐘已停用並標示；事件再出現時自動恢復。
  */
 @Entity(tableName = "alarms")
 data class AlarmEntity(
@@ -44,7 +47,15 @@ data class AlarmEntity(
     val ttsCachePath: String? = null,
     val ttsCacheKey: String? = null,
     @ColumnInfo(defaultValue = "0") val autoDelete: Boolean = false,
+    val calEventId: Long? = null,
+    val calBegin: Long? = null,
+    val calLeadMin: Int? = null,
+    val calTitle: String? = null,
+    @ColumnInfo(defaultValue = "0") val calMissing: Boolean = false,
 )
+
+/** 從行事曆匯入的提醒鬧鐘 */
+val AlarmEntity.fromCalendar: Boolean get() = calEventId != null && calBegin != null
 
 /**
  * 鬧鐘群組。

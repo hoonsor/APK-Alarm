@@ -1,8 +1,8 @@
 # PROJECT_STATUS
 
 - 專案：鬧鐘（HoonsorAlarm）
-- 目前版本：v0.16.0（分支 feat/log-upload，從 v0.15.0 接續，尚未合併、尚未發版）
-- 最後更新：2026/12/06
+- 目前版本：v0.17.0（分支 feat/calendar-import，已合併 main，正式 tag 等倬同意）
+- 最後更新：2026/12/13
 
 ## 發布流程（免接線更新）
 
@@ -13,6 +13,17 @@
 - 第一次從 debug 版換成正式簽章版：先備份 → 解除安裝 → 安裝正式版 → 匯入備份（只需一次）。
 
 ## 版本紀錄
+
+### v0.17.0 — 2026/12/13
+- feat: 從行事曆匯入提醒鬧鐘：鬧鐘頁標題列的日曆圖示開啟。讀手機行事曆（`CalendarContract.Instances`，只在本機、不連網、不寫入），範圍「接下來 7 天／30 天／自訂日期區間」，可選要看哪些行事曆；只列有時間的事件（排除整日事件、取消的事件、Tasks／工作類行事曆）。倬自己勾選，上方預設「開始前多久響」（準時、5／10／15／30 分、1／2 小時、自訂 0–2880 分），每個事件可個別改；確定後每個事件建一個一次性鬧鐘（提醒文字「標題 · HH:mm 開始」、響完自動刪除），響鈴時間已過的不建立並列出。已匯入的標示「已匯入 · 幾點響」，可「改時間」（改提前多久）或「取消提醒」。原因：倬要把特定重要會議轉成提醒，不是全部匯入
+- feat: 事件改期同步：鬧鐘記住事件 id 與那一次的開始時間；開 App 時、每天一次（JobScheduler 週期工作）、行事曆變更時（JobScheduler 內容觸發，App 沒開也會跑）檢查。事件改時間→鬧鐘跟著改（提前量不變）；重複事件「只改這一次」→跟到例外事件；改標題→提醒文字跟著改（手動改過的不動）；事件不見→停用並標「事件已刪除」，事件又出現自動恢復（避免同步暫時讀不到時誤刪）；讀不到行事曆時不改任何鬧鐘。全部寫進 Log（只記 id，不記標題）
+- feat: 行事曆提醒只在事件那一天響：錯過（關機、事件改到更早）就不再響，不會像一般單次鬧鐘拖到隔天（`NextTrigger.nextRegular`）
+- feat: READ_CALENDAR 權限：被拒時說明原因並可重新要求；拒絕兩次（系統不再詢問）改成「開啟 App 設定」
+- feat(agent): 新增動作 `calendar_import_open`（risk read，選填 range week／month）：回 NEEDS_UI＋leavesApp，由語音總控開畫面；不回傳行事曆內容。相容檢查通過
+- change: 編輯面板改了行事曆提醒的時間或日期→重新算提前量；改成重複→不再跟行事曆連動
+- chore: 資料庫 v8 → v9（alarms 新增 calEventId、calBegin、calLeadMin、calTitle、calMissing）；備份檔加入這些欄位
+- test: CalendarImportTest（17 項：篩選整日／工作／取消／隱藏、提前時間與跨午夜、已過不建立、改提前、只在當天響、事件改時間／改到別天／例外事件／單次被刪／事件刪除與恢復、標題同步、只同步未過期）
+- 模擬器實測（VHTest）：權限拒絕兩次→開啟 App 設定→允許後自動載入；7 天／30 天／自訂區間、隱藏行事曆；個別提前 30 分（已過警告）與自訂 90 分；建立 2 個、略過 1 個；內容觸發 4 秒內同步改期、例外事件、刪除標示；改提前、取消提醒；語音總控用的 Intent 開 30 天；實際響鈴與停止後自動刪除
 
 ### v0.16.0 — 2026/12/06
 - feat: 傳給 Claude（hoonsor-kit android-logkit 1.0.0 → 1.1.0）：設定頁「問題排查紀錄」第一顆主要按鈕「傳給 Claude」，把完整 Log 存成 `HoonsorAlarm-log-日期-時間.txt`，放在跟每日自動備份同一個資料夾（預設 `Documents/HoonsorBackup/HoonsorAlarm/`），Dropsync 同步後電腦上的 Claude 可直接讀，只留最近 5 份；「分享 Log」改次要按鈕；新增上傳狀態與資料夾說明、「自動傳給 Claude」開關（預設開：每天一次、閃退或沒有回應後下次打開）
@@ -176,6 +187,7 @@
 
 ## 待辦
 
+- [ ] v0.17.0 實機驗證（OPPO Reno 14F，要倬的 Google 帳號與真實行事曆）：①第一次開「從行事曆匯入」允許權限，Google 行事曆的事件都列出、整日事件與 Google 工作沒列出、行事曆清單正確 ②勾 1–2 個重要會議建立提醒，到時間準時響 ③在 Google 行事曆（電腦或手機）把其中一個會議改時間，等手機同步後（App 不用開）鬧鐘跟著改；刪掉一個，鬧鐘標「事件已刪除」④ColorOS 強制停止或隔夜後，開 App 仍會同步 ⑤語音總控說「打開行事曆提醒」能開到畫面
 - [ ] v0.16.0 待實機驗證：按「傳給 Claude」後，備份資料夾出現 `HoonsorAlarm-log-…txt` 並同步到 Dropbox
 - [ ] v0.16.0 待實機驗證：對語音總控說「把鬧鐘的 Log 傳上去」能成功並回報
 
@@ -200,6 +212,21 @@
 - [ ] 桌面小工具（顯示下一個鬧鐘）
 
 ## 交接紀錄
+
+### 2026-12-13 — 電腦 A（Claude 子對話，worktree `D:\dev\wt\HoonsorAlarm-calendar`，分支 `feat/calendar-import`）
+- 完成：v0.17.0 從行事曆匯入提醒鬧鐘（versionCode 26）。單元測試 139 項全過、assembleDebug 成功、Agent 相容檢查通過；模擬器 VHTest（port 5556）實測項目見版本紀錄
+- 決定＋原因：
+  - 做在鬧鐘 APP、不做在語音總控：鬧鐘資料、響鈴可靠度、改期同步都屬鬧鐘；語音總控只需開畫面（`calendar_import_open`）
+  - 連結欄位直接加在 alarms（不另開資料表）：一個提醒＝一個鬧鐘，排程、刪除、備份都沿用既有流程
+  - 事件被刪除時「停用＋標示」而不是直接刪：Google 帳號重新同步時行事曆可能暫時是空的，直接刪會誤刪；事件再出現自動恢復
+  - 行事曆變更用 JobScheduler 內容觸發，不用常駐 ContentObserver：App 沒在執行也會被叫起來，ColorOS 不會因常駐服務耗電；內容觸發的工作不能開機保留，所以每次 App 啟動（`AlarmApp.onCreate`）重排
+  - 行事曆提醒錯過就不響（不拖到隔天）：會議提醒隔天響沒有意義
+  - Agent 動作只開畫面、不回傳事件：行事曆可能有學校公務，語音總控會把結果送雲端 AI（AI-PROFILE §4）
+  - Log 只記鬧鐘 id 與事件 id，不記標題
+- 放棄：一次全部匯入（倬要自己挑）；用 Google Calendar API（要登入、連網，且公務內容不該出手機）；事件不見就自動刪鬧鐘（誤刪風險）
+- 未完成：正式 tag `v0.17.0` 等倬同意；實機驗證（見待辦 v0.17.0）；語音總控說明書 `docs/manual/MANUAL.md` 要新增 `com.hoonsor.alarm:calendar_import_open` 一節（已交給語音總控主線，草稿在側對話筆記資料夾 `calendar-import.md`），沒補之前語音總控的每日說明書收錄檢查會失敗
+- 下一步：倬同意後 push `v0.17.0` tag 發版 → 實機驗證 → 依結果調整
+- 環境注意：本機 gradlew 要用 JDK 21（`$env:JAVA_HOME="C:\Users\hoonsor\.jdks\jbr-21.0.11"`，Android Studio 內建的 JBR 25 太新、系統 Java 8 太舊）；worktree 需要自己的 `local.properties`（已從主資料夾複製）；模擬器 VHTest 留有測試行事曆「倬（學校）」「家庭」「Tasks」與測試事件；沒有新增環境變數或套件
 
 ### 2026-12-05 — 電腦 A（Claude 子代理，worktree `D:\dev\wt\HoonsorAlarm-logkit`，分支 `feat/logkit-backup`）
 - 完成：android-auto-backup 升 1.1.0（自選資料夾、logger）、安裝 android-logkit 1.0.0、設定頁「問題排查紀錄」卡片（`ui/settings/LogCard.kt`）、自動備份區塊加選資料夾、全 APP 記錄點，版本 v0.15.0（versionCode 24）。單元測試 117 項全過、assembleDebug 成功

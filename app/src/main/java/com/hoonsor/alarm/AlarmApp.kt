@@ -46,5 +46,7 @@ class AlarmApp : Application() {
         }
         // 每日自動備份到 Documents/HoonsorBackup/HoonsorAlarm/（開著才排，已排好不重排）
         runCatching { tw.hoonsor.backup.AutoBackup.ensureScheduled(this) }
+        // 行事曆提醒：行事曆變更時與每天一次同步（沒有行事曆權限時不排）
+        runCatching { com.hoonsor.alarm.calendar.CalendarSync.ensureScheduled(this) }
     }
 }

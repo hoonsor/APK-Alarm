@@ -47,6 +47,7 @@ object AlarmAgent {
             "timer_control" -> timerControl(p, req.dryRun)
             "timer_delete" -> timerDelete(p, req.dryRun, req.confirmToken)
             "log_upload" -> logUpload(req.dryRun)
+            "calendar_import_open" -> calendarImportOpen(p)
             else -> HoonsorAgent.fail(HoonsorAgent.NOT_FOUND, "倬的鬧鐘沒有「${req.action}」這個動作。")
         }
     }
@@ -60,6 +61,29 @@ object AlarmAgent {
             return HoonsorAgent.fail(HoonsorAgent.INTERNAL, "Log 上傳失敗：${e.message}")
         }
         return HoonsorAgent.ok("已經把鬧鐘的 Log 傳上去了，Dropsync 同步後電腦就看得到。", JSONObject().put("file", file))
+    }
+
+    /**
+     * 開「從行事曆匯入」畫面：回 NEEDS_UI＋intentUri＋leavesApp，由語音總控（前景）開啟，背景的 APP 不能自己開畫面。
+     * 不回傳任何行事曆內容（行事曆可能有學校公務，語音總控會把結果交給雲端 AI）。
+     */
+    private fun calendarImportOpen(p: JSONObject): JSONObject {
+        val days = when (AgentLogic.optText(p, "range")) {
+            "week" -> 7
+            "month" -> 30
+            null -> Graph.settings.calRangeDays
+            else -> return HoonsorAgent.fail(HoonsorAgent.INVALID_PARAMS, "範圍只能是接下來 7 天或 30 天。")
+        }
+        val intent = android.content.Intent(Graph.appContext, com.hoonsor.alarm.ui.MainActivity::class.java)
+            .setAction(com.hoonsor.alarm.ui.UiRequests.ACTION_CALENDAR_IMPORT)
+            .putExtra(com.hoonsor.alarm.ui.UiRequests.EXTRA_RANGE_DAYS, days)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val uri = intent.toUri(android.content.Intent.URI_INTENT_SCHEME)
+        return HoonsorAgent.fail(
+            HoonsorAgent.NEEDS_UI,
+            "幫你打開鬧鐘的行事曆匯入，列出接下來 $days 天的事件，勾選要提醒的就好。",
+            JSONObject().put("intentUri", uri).put("leavesApp", true),
+        )
     }
 
     // ---------- 讀資料 ----------
