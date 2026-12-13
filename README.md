@@ -8,6 +8,7 @@
 - **快速編輯**：點卡片從底部滑出編輯面板，七個星期鈕直接切換，或用「平日」「週末」切換鈕快速加入（兩顆都按＝每天）；提醒文字直接修改。
 - **群組**：鬧鐘與計時器都可分組，每個群組自動配上不同底色（可自行更改），群組可展開／收合；群組總開關可整組暫停（例如放假），重新打開時每個鬧鐘恢復原本的開關狀態。
 - **指定日期的一次性鬧鐘**：說「下週一九點開會」「這週五下午三點」「十一月二十號早上八點」，只在那一天響一次（一週從週一開始算）；也可以在編輯面板按「指定日期」用日曆選。卡片會顯示「一次性 · 11/16（一）」，響完自動刪除。
+- **從行事曆匯入提醒鬧鐘**（v0.17.0）：鬧鐘頁標題列的日曆圖示。列出手機行事曆（Google 行事曆同步到手機的那份）接下來 7 天、30 天或自訂日期區間的事件，**只列有時間的**（整日事件、工作 Tasks 不列），可選要看哪些行事曆。自己勾選要提醒的事件，上方設預設「開始前多久響」（準時、5／10／15／30 分、1／2 小時或自訂），每個事件也能個別改；確定後每個事件建立一個一次性鬧鐘（提醒文字「標題 · 14:00 開始」，響完自動刪除），響鈴時間已過的不建立並列出來。已匯入的事件會標示，可「改時間」（改提前多久）或「取消提醒」。事件之後改時間或標題，鬧鐘會跟著改；事件被刪除，鬧鐘停用並標「事件已刪除」（事件又出現會自動恢復）。開 App 時、每天一次、行事曆有變動時都會檢查，連 App 沒開也會。行事曆只在手機上讀取，不上傳、不修改。語音總控說「打開行事曆提醒」也會開這個畫面。
 - **略過下次**：點進鬧鐘或長按多選後按「略過下次」，只跳過下一次響鈴（例如平日鬧鐘週一響過後略過，週二不響、週三照常），卡片會以洋紅色外框與「略過下次」標籤標示，可隨時取消（只響一次的鬧鐘不能略過）。
 - **複製與批次操作**：面板內一鍵複製；長按卡片進入選取模式，可批次複製、移到群組、啟用／停用、刪除（刪除後 10 秒內可復原）；再長按已選卡片，卡片會收合成一疊，直接拖曳到群組。
 - **響鈴畫面**：可為每個鬧鐘或全域設定一張照片，滿版顯示並加上橢圓／方形暗角，強度可調；提醒文字以大字顯示。音量 30 秒漸強，走鬧鐘音量通道，勿擾模式照常響。
@@ -91,10 +92,12 @@ app/src/main/java/com/hoonsor/alarm/
 ├── AlarmApp.kt            Application 與 Graph（服務定位）
 ├── data/                  Room 實體、DAO、設定、Repository（所有寫入的入口）
 ├── domain/Schedule.kt     下次響鈴計算、星期、格式化
+├── domain/CalendarImport.kt 行事曆匯入的純邏輯：篩選、提前時間、事件改時間／刪除的對應（JVM 測試）
 ├── scheduler/             AlarmScheduler（可靠度核心）、Receiver
 ├── ringing/               響鈴前景服務、通知、響鈴畫面（圖片＋暗角）
 ├── image/ImageStore.kt    響鈴圖片匯入（複製壓縮到 App 內部）
 ├── sound/SoundStore.kt    鈴聲匯入、名稱、試聽
+├── calendar/              讀手機行事曆（CalendarSource）、行事曆提醒同步與背景工作（CalendarSync）
 ├── agent/                 Hoonsor Agent API（語音總控用的 describe／execute／health）
 ├── backup/                備份檔匯出、匯入（合併／取代）、每日自動備份來源（HoonsorAlarmBackupSource）
 ├── update/                App 內自我更新（查 GitHub Releases、下載、PackageInstaller 安裝），可整包複製到其他 APP
@@ -110,8 +113,9 @@ app/src/main/java/tw/hoonsor/log/      共用模組 android-logkit 1.1.0（APP �
 - 用 `tw.hoonsor.log.HLog.i/w/e(tag, msg[, e])`，不要再用 `android.util.Log`（HLog 會同時鏡像到 logcat，標籤 `H/<tag>`）。`AlarmApp.onCreate` 第一行 `HLog.init`，名稱 `HoonsorAlarm`（LAB 版 `HoonsorAlarm-LAB`）。
 - **不記使用者內容**：鬧鐘標籤、備註、語音文字只記 id、時間、長度；不記 API key。
 - 現有記錄點：`scheduler/AlarmScheduler.kt`（每次重排的原因與所有排程 id＠時間、取消的 requestCode、精準鬧鐘權限不足、排程失敗）、`scheduler/Receivers.kt`（AlarmReceiver 收到觸發、主／備援、延遲秒數、不響原因、啟動前台服務、例外；SystemEventReceiver 開機／改時間／更新）、`ringing/RingingService.kt`（onCreate／onDestroy、開始響鈴、音訊焦點要求結果與之後的焦點變化、鈴聲／語音開始、TTS 退回鈴聲、貪睡、停止、逾時、響鈴結束與時長、通知或全螢幕通知被擋、startForeground 失敗）、`ringing/RingingActivity.kt`（畫面開啟）、`agent/AgentProvider.kt`（execute 動作名與結果碼）、`data/Repository.kt`（重排原因帶上鬧鐘 id 與時間）、各處既有的 catch。
+- `calendar/CalendarSync.kt`（同步原因、每個改動的鬧鐘 id 與新時間、事件不見／又出現、讀不到行事曆時不改任何鬧鐘）、`ui/calendar/CalendarImportScreen.kt`（權限允許／拒絕、匯入幾個與 id、改提前、取消提醒）。**不記事件標題**（可能是學校公務），只記鬧鐘 id 與事件 id。
 - 新增排程、服務、音訊或背景工作時，照同樣方式補記錄點。
 
 ## 版本
 
-目前 v0.15.0。進度與待辦見 [PROJECT_STATUS.md](PROJECT_STATUS.md)。
+目前 v0.17.0。進度與待辦見 [PROJECT_STATUS.md](PROJECT_STATUS.md)。

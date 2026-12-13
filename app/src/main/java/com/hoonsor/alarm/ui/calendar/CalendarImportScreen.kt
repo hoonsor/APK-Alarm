@@ -119,10 +119,12 @@ fun CalendarImportScreen(onBack: () -> Unit, initialRangeDays: Int? = null) {
     val zone = ZoneId.systemDefault()
 
     var permission by remember { mutableStateOf(CalendarSource.hasPermission(context)) }
-    var askedAndDenied by remember { mutableStateOf(false) }
+    /** 問過、被拒，而且系統不會再跳詢問（Android 11 起拒絕兩次就是這樣）：改成引導到 App 設定 */
+    var deniedForever by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permission = granted
-        askedAndDenied = !granted
+        deniedForever = !granted && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.READ_CALENDAR)
         HLog.i("CalendarImport", if (granted) "已允許讀取行事曆" else "拒絕讀取行事曆")
         if (granted) CalendarSync.ensureScheduled(context)
     }
@@ -214,8 +216,7 @@ fun CalendarImportScreen(onBack: () -> Unit, initialRangeDays: Int? = null) {
 
         if (!permission) {
             PermissionCard(
-                deniedForever = askedAndDenied && activity != null &&
-                    !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.READ_CALENDAR),
+                deniedForever = deniedForever,
                 onRequest = { permissionLauncher.launch(Manifest.permission.READ_CALENDAR) },
                 onOpenSettings = {
                     context.startActivity(
@@ -304,7 +305,7 @@ fun CalendarImportScreen(onBack: () -> Unit, initialRangeDays: Int? = null) {
         Row(Modifier.fillMaxWidth().background(C.bgDeep).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val n = selected.size
             Text(
-                if (n == 0) "勾選要設提醒的事件" else "已選 $n 個 · 預設${CalendarImport.leadLabel(defaultLead)}響",
+                if (n == 0) "勾選要設提醒的事件" else "已選 $n 個 · 預設 ${CalendarImport.leadLabel(defaultLead)}響",
                 color = C.muted, fontSize = 13.sp, modifier = Modifier.weight(1f),
             )
             Button(

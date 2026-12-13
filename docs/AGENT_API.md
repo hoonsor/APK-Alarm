@@ -59,10 +59,16 @@
 | timer_control | reversible | ids? / query? / all?, command（pause／resume／reset） | 暫停計時器 | ids；pause↔resume 可 undo |
 | timer_delete | destructive | ids? / query? / all? | 刪掉煮麵的計時器 | ids |
 | log_upload | reversible | — | 把鬧鐘的 Log 傳上去 | file（檔名，v0.16.0 新增） |
+| calendar_import_open | read | range?（week／month） | 從行事曆挑會議設鬧鐘 | NEEDS_UI＋intentUri＋leavesApp（v0.17.0 新增） |
 
 ## log_upload（v0.16.0）
 
 把問題排查紀錄（Log）寫進備份資料夾（跟每日自動備份同一個，預設 `Documents/HoonsorBackup/HoonsorAlarm/`），檔名 `HoonsorAlarm-log-yyyyMMdd-HHmmss.txt`，只留最近 5 份；Dropsync 同步後電腦上的 Claude 可直接讀。execute 在 SDK 背景執行緒，直接同步呼叫 `HLog.upload`；成功回 `data.file`，失敗回 `INTERNAL`「Log 上傳失敗：原因」；dryRun 只回說明、不寫檔。`timeoutMs` 15 秒。
+
+## calendar_import_open（v0.17.0）
+
+回 `NEEDS_UI`，`data.intentUri` 是開啟本 APP「從行事曆匯入」畫面的 Intent（action `com.hoonsor.alarm.action.CALENDAR_IMPORT`，extra `rangeDays` 7 或 30），`data.leavesApp: true`；由語音總控（前景）開畫面，背景的 APP 自己開會被系統擋。`range` 沒給時用上次在畫面上選的範圍，不是 week／month 回 `INVALID_PARAMS`。
+只開畫面：**不建立鬧鐘、不回傳任何行事曆內容**（行事曆可能有學校公務，語音總控會把結果交給雲端 AI 整理）。勾選事件、設定提前時間都由倬在畫面上做。
 
 ## 錯誤
 
@@ -71,6 +77,8 @@
 - 參數不正確或時間已過：INVALID_PARAMS（message 是可以直接唸出的問句）
 
 ## 變更紀錄
+
+- v0.17.0（2026-12-13）：新增動作 `calendar_import_open`（開「從行事曆匯入」畫面）。只新增動作，相容。
 
 - v0.14.0（2026-11-14）：`date` 新增 this_/next_/next2_ 星期代號、YYYY/MM/DD、M/D；alarm_update 新增選填 `date`；alarm_list 回傳 date；repeat once＋單一 days 視為指定那一天。只新增選填參數與欄位，相容。
 - v0.12.0（2026-10-25）：alarm_create、alarm_update、timer_start 新增選填 `auto_delete`；alarm_list、timer_list 回傳 auto_delete。
