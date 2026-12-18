@@ -1,8 +1,8 @@
 # PROJECT_STATUS
 
 - 專案：鬧鐘（HoonsorAlarm）
-- 目前版本：v0.17.0（分支 feat/calendar-import，已合併 main，正式 tag 等倬同意）
-- 最後更新：2026/12/13
+- 目前版本：v0.18.0（分支 feat/v0.18.0-backup-trigger，已合併 main，正式 tag 等倬同意）
+- 最後更新：2026/12/19
 
 ## 發布流程（免接線更新）
 
@@ -13,6 +13,10 @@
 - 第一次從 debug 版換成正式簽章版：先備份 → 解除安裝 → 安裝正式版 → 匯入備份（只需一次）。
 
 ## 版本紀錄
+
+### v0.18.0 — 2026/12/19
+- feat: 桌面儀表板一鍵備份：共用模組 android-auto-backup 1.1.0 → 1.2.0，新增 `tw.hoonsor.backup.BackupTriggerProvider`（authority `${applicationId}.hoonsorbackup`，受 signature 權限 `tw.hoonsor.permission.AGENT` 保護），同簽章的桌面 App 可用 `ContentResolver.call` 的 `run`／`status` 叫鬧鐘立即備份、讀回上次備份狀態。AutoBackup.java、BackupJobService.java 與模組相同未改
+- chore: `.hoonsor-kit.json` 補記 android-auto-backup 三個檔案的雜湊（原本是空的，`kit-add -Update` 會因此什麼都不複製）
 
 ### v0.17.0 — 2026/12/13
 - feat: 從行事曆匯入提醒鬧鐘：鬧鐘頁標題列的日曆圖示開啟。讀手機行事曆（`CalendarContract.Instances`，只在本機、不連網、不寫入），範圍「接下來 7 天／30 天／自訂日期區間」，可選要看哪些行事曆；只列有時間的事件（排除整日事件、取消的事件、Tasks／工作類行事曆）。倬自己勾選，上方預設「開始前多久響」（準時、5／10／15／30 分、1／2 小時、自訂 0–2880 分），每個事件可個別改；確定後每個事件建一個一次性鬧鐘（提醒文字「標題 · HH:mm 開始」、響完自動刪除），響鈴時間已過的不建立並列出。已匯入的標示「已匯入 · 幾點響」，可「改時間」（改提前多久）或「取消提醒」。原因：倬要把特定重要會議轉成提醒，不是全部匯入
@@ -212,6 +216,15 @@
 - [ ] 桌面小工具（顯示下一個鬧鐘）
 
 ## 交接紀錄
+
+### 2026-12-19 — 電腦 A（Claude 子代理，分支 `feat/v0.18.0-backup-trigger`）
+- 完成：升 android-auto-backup 1.2.0，讓桌面儀表板一鍵叫鬧鐘備份；AndroidManifest 登記 BackupTriggerProvider（沿用既有的 `tw.hoonsor.permission.AGENT` 宣告，沒另加 permission）；版本 v0.18.0（versionCode 27）；README 自動備份段落補一句
+- 驗證：見版本紀錄下方與本筆「環境注意」；實機一鍵備份要等桌面 v0.22.0 裝上後驗證
+- 決定＋原因：`kit-add -Update` 因 `.hoonsor-kit.json` 沒有檔案雜湊而略過全部檔案，改用一般安裝模式（既有兩檔內容相同→只記雜湊，新檔複製），檔案位置都在 `app/src/main/java/tw/hoonsor/backup/`
+- 放棄：無
+- 未完成：正式 tag `v0.18.0`（與 v0.17.0 一樣等倬同意）；實機驗證桌面儀表板按「一鍵備份」後 `Documents/HoonsorBackup/HoonsorAlarm/` 出現新檔
+- 下一步：倬同意後 push `v0.18.0` tag 發版 → 裝桌面 v0.22.0 實測一鍵備份
+- 環境注意：沒有新增環境變數或套件
 
 ### 2026-12-13 — 電腦 A（Claude 子對話，worktree `D:\dev\wt\HoonsorAlarm-calendar`，分支 `feat/calendar-import`）
 - 完成：v0.17.0 從行事曆匯入提醒鬧鐘（versionCode 26）。單元測試 139 項全過、assembleDebug 成功、Agent 相容檢查通過；模擬器 VHTest（port 5556）實測項目見版本紀錄
