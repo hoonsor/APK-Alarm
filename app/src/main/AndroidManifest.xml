@@ -111,6 +111,17 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- android-auto-backup 1.2.0：同簽章 App（桌面儀表板）叫這個 App 立即備份、回報狀態 -->
+        <provider
+            android:name="tw.hoonsor.backup.BackupTriggerProvider"
+            android:authorities="${applicationId}.hoonsorbackup"
+            android:exported="true"
+            android:permission="tw.hoonsor.permission.AGENT">
+            <intent-filter>
+                <action android:name="tw.hoonsor.backup.TRIGGER" />
+            </intent-filter>
+        </provider>
+
         <!-- 行事曆提醒同步：行事曆變更時（內容觸發）與每天一次 -->
         <service
             android:name=".calendar.CalendarSyncJobService"
