@@ -14,6 +14,10 @@
 
 ## 版本紀錄
 
+### v0.19.0 — 2026/12/24
+- 共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾
+- 原因：倬要從桌面統一管理各 App 的備份位置（108 號 v0.24.0）
+
 ### v0.18.0 — 2026/12/19
 - feat: 桌面儀表板一鍵備份：共用模組 android-auto-backup 1.1.0 → 1.2.0，新增 `tw.hoonsor.backup.BackupTriggerProvider`（authority `${applicationId}.hoonsorbackup`，受 signature 權限 `tw.hoonsor.permission.AGENT` 保護），同簽章的桌面 App 可用 `ContentResolver.call` 的 `run`／`status` 叫鬧鐘立即備份、讀回上次備份狀態。AutoBackup.java、BackupJobService.java 與模組相同未改
 - chore: `.hoonsor-kit.json` 補記 android-auto-backup 三個檔案的雜湊（原本是空的，`kit-add -Update` 會因此什麼都不複製）
@@ -216,6 +220,13 @@
 - [ ] 桌面小工具（顯示下一個鬧鐘）
 
 ## 交接紀錄
+
+### 2026-12-24／電腦 A（v0.19.0 共用模組升級，由 108 號桌面對話處理）
+- 完成：共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾
+- 決定＋原因：次版本號＋1，沿用上次升模組的做法
+- 驗證：本機單元測試 139 項全過、正式版編譯通過（版號調整前跑的，版號改後由 CI 再跑）；桌面叫它換位置的流程用待辦在模擬器驗過，這個 App 本身沒個別實測
+- 未完成／下一步：實機確認：桌面設定 › App 備份位置，選統一資料夾、勾選這個 App、按「改到統一資料夾」，這一列變成 ✓
+- 環境：用工作樹從 origin/main 開 kit/backup-1.3.0 分支合併，沒動到其他分支；合併前標籤 pre-merge-v0.19.0
 
 ### 2026-12-19 — 電腦 A（Claude 子代理，分支 `feat/v0.18.0-backup-trigger`）
 - 完成：升 android-auto-backup 1.2.0，讓桌面儀表板一鍵叫鬧鐘備份；AndroidManifest 登記 BackupTriggerProvider（沿用既有的 `tw.hoonsor.permission.AGENT` 宣告，沒另加 permission）；版本 v0.18.0（versionCode 27）；README 自動備份段落補一句
