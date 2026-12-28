@@ -232,7 +232,7 @@ private fun AutoBackupSection(otherBusy: Boolean, onMessage: (Pair<Boolean, Stri
     }
     Text(
         "每天自動存一份完整備份（含響鈴圖片與自訂鈴聲）到手機的 $folder，用 Dropsync 同步到 Dropbox。" +
-            "內容沒變就不另存，只留最近 ${AutoBackup.KEEP} 份；MiniMax API key 不備份。",
+            "內容沒變就不另存，${AutoBackup.KEEP_RULE}；MiniMax API key 不備份。",
         color = C.muted, fontSize = 12.sp, lineHeight = 18.sp,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
